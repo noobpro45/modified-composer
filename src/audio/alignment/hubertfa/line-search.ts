@@ -15,10 +15,11 @@ import type { WordInterval } from "@/domain/alignment/words";
 
 // -- Types --------------------------------------------------------------------
 
-/** The lyric lines around a line, as units with phones. */
+/** The lyric lines around a line, as units with phones, and the model's phone table rows those phones resolve with. */
 interface LineContext {
   previous: PhoneUnit[];
   next: PhoneUnit[];
+  rows: ReadonlyMap<string, string> | null;
 }
 
 /** The worker's reading of a line: its units when it can be pronounced. */
@@ -37,6 +38,9 @@ const CONTEXT_MAX = 48;
 const TEXT_SEP = vocab.vocab_size + 2;
 const LINE_INPUTS = ["ph_ids", "ph_len", "ph_role", "tap"];
 const LINE_OUTPUT = "line_logits";
+// A model may also say which frames are a line's background vocals, from a second head trained on those
+// (hubertfa-posttrain results/trainv3/bg_head). The lead head was never shown one.
+const BACKGROUND_OUTPUT = "bg_line_logits";
 const NO_TAP = -1000;
 // The begin tap as a soft hint: a start from 0.45 s before it to 0.15 s after is free, and each 10 ms frame
 // outside that costs 0.5 (log-probability). The model's line frames weigh 0.5, clipped at +-6.
@@ -54,23 +58,24 @@ function isLineFinder(session: { inputNames: readonly string[]; outputNames: rea
 async function linesAround(
   request: LineRequest,
   prepare: (words: string[][]) => Promise<Prepared>,
+  rows: ReadonlyMap<string, string> | null,
 ): Promise<LineContext> {
   const units = async (words: string[][] = []) => {
     const line = words.length > 0 ? await prepare(words) : null;
     return line?.kind === "ready" ? (line.units ?? []).filter((unit) => unit.phones.length > 0) : [];
   };
-  return { previous: await units(request.context?.previous), next: await units(request.context?.next) };
+  return { previous: await units(request.context?.previous), next: await units(request.context?.next), rows };
 }
 
-function phonesOf(units: readonly PhoneUnit[]): number[] {
-  const built = buildPhoneSequence(units);
+function phonesOf(units: readonly PhoneUnit[], rows: LineContext["rows"]): number[] {
+  const built = buildPhoneSequence(units, rows);
   return built.kind === "sequence" ? Array.from(built.sequence.phoneIds).filter((id) => id !== 0) : [];
 }
 
 /** What a model that finds lines is given beside the audio: the lyrics around the line, and the begin tap. */
 function lineFeeds(ort: Ort, own: PhoneSequence, context: LineContext, tap?: number): Record<string, OrtTensor> {
-  const prev = phonesOf(context.previous).slice(-CONTEXT_MAX);
-  const next = phonesOf(context.next).slice(0, CONTEXT_MAX);
+  const prev = phonesOf(context.previous, context.rows).slice(-CONTEXT_MAX);
+  const next = phonesOf(context.next, context.rows).slice(0, CONTEXT_MAX);
   const mine = Array.from(own.phoneIds)
     .filter((id) => id !== 0)
     .slice(0, TEXT_MAX);
@@ -82,6 +87,11 @@ function lineFeeds(ort: Ort, own: PhoneSequence, context: LineContext, tap?: num
     ph_role: new ort.Tensor("int64", BigInt64Array.from(roles.map(BigInt)), [1, roles.length]),
     tap: new ort.Tensor("float32", Float32Array.of(tap ?? NO_TAP), [1]),
   };
+}
+
+// The frames the model says are the request's words: its background head's for `gated` words when it has one.
+function lineFrames(outputs: ModelOutputs, request: LineRequest): OrtTensor {
+  return (request.gated ? outputs[BACKGROUND_OUTPUT] : undefined) ?? outputs[LINE_OUTPUT];
 }
 
 // The last (or first) whole units of a neighbour holding at most CONTEXT_MAX phones (hfapt/nb_decode.py cut_words).
@@ -100,9 +110,9 @@ function nearestUnits(units: PhoneUnit[], last: boolean): PhoneUnit[] {
 /**
  * The line's phones in the window, in seconds from its first sample, from a line-finding model's outputs: the
  * decoder over the previous line's last words, the line's and the next line's first, each neighbour free to go
- * unplaced, with the begin tap as a soft hint and the model's line frames as a soft gate. The phones are indexed
- * into `own`, the line's sequence alone, as an alignment of the line by itself would give them. Null when none of
- * the line's phones is placed.
+ * unplaced, with the begin tap as a soft hint (not for `gated` words, which no tap starts) and the model's line
+ * frames as a soft gate. The phones are indexed into `own`, the line's sequence alone, as an alignment of the line
+ * by itself would give them. Null when none of the line's phones is placed.
  */
 function alignAmongNeighbours(
   units: PhoneUnit[],
@@ -112,7 +122,7 @@ function alignAmongNeighbours(
   outputs: ModelOutputs,
 ): PhoneInterval[] | null {
   const previous = nearestUnits(context.previous, true);
-  const built = buildPhoneSequence([...previous, ...units, ...nearestUnits(context.next, false)]);
+  const built = buildPhoneSequence([...previous, ...units, ...nearestUnits(context.next, false)], context.rows);
   if (built.kind !== "sequence") return null;
   const { phoneIds, unitOf } = built.sequence;
   const isOwn = (index: number) => unitOf[index] >= previous.length && unitOf[index] < previous.length + units.length;
@@ -134,8 +144,8 @@ function alignAmongNeighbours(
     own: {
       first,
       last: unitOf.findLastIndex((_, index) => isOwn(index)),
-      ...(tap === undefined ? {} : { hint: { ...hint, cost: TAP_HINT.cost } }),
-      gate: { logits: outputs[LINE_OUTPUT].data, ...LINE_GATE },
+      ...(tap === undefined || request.gated ? {} : { hint: { ...hint, cost: TAP_HINT.cost } }),
+      gate: { logits: lineFrames(outputs, request).data, ...LINE_GATE },
     },
   });
   // The line's k-th phone sits at another index in its own sequence than among the neighbours'.

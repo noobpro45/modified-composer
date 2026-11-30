@@ -51,6 +51,22 @@ const SETTINGS_CATALOG = {
     keywords: ["bridge", "yt-dlp", "local"],
     readOn: (state: SettingsState) => state.experiments.youtubeBridge,
   },
+  mcpAccess: {
+    section: "advanced",
+    label: "Let AI agents edit through Composer Bridge",
+    description:
+      "MCP clients such as Claude Code and Codex can read the open project, fix its lyric text and language, and write its transliterations, translations and transliteration alignment. They never set timing. Every change is one undo step.",
+    keywords: ["mcp", "ai", "agent", "claude", "codex", "llm", "translation", "transliteration", "align"],
+    settingKey: "mcpAccess",
+  },
+  languageProvider: {
+    section: "advanced",
+    label: "Translation & transliteration provider",
+    description:
+      "Choose between Google Translate or an AI provider (Gemini, OpenAI, OpenRouter, Anthropic, or custom).",
+    keywords: ["ai", "gemini", "openai", "openrouter", "anthropic", "api key", "model", "translate"],
+    settingKey: "languageProvider",
+  },
   cobaltInstances: {
     section: "advanced",
     label: "Cobalt instances",

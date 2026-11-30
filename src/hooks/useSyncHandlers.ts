@@ -121,7 +121,7 @@ function useSyncHandlers({
           anchorUndo,
           reRecording: keptSyncReRecording(prev.reRecording, lines, anchor.resumeCursor),
         }));
-        ignoreNextHoldEndRef.current = gesture === "hold-start";
+        ignoreNextHoldEndRef.current = gesture === "hold-start" || gesture === "hold-line-start";
         toastEarlyTap(anchor.clampedTo);
         return true;
       }
@@ -148,22 +148,22 @@ function useSyncHandlers({
 
   const handleHoldStart = useCallback(() => {
     ignoreNextHoldEndRef.current = false;
-    if (runGesture("hold-start")) noteGuideSignal("sync.hold");
-  }, [runGesture]);
+    if (runGesture(granularity === "word" ? "hold-start" : "hold-line-start")) noteGuideSignal("sync.hold");
+  }, [runGesture, granularity]);
 
   const handleHoldEnd = useCallback(() => {
     if (ignoreNextHoldEndRef.current) {
       ignoreNextHoldEndRef.current = false;
       return;
     }
-    if (runGesture("hold-end")) triggerPulse(setShowPulse);
-  }, [runGesture, setShowPulse]);
+    if (runGesture(granularity === "word" ? "hold-end" : "hold-line-end")) triggerPulse(setShowPulse);
+  }, [runGesture, granularity, setShowPulse]);
 
   const handleHoldTap = useCallback(() => {
-    if (!runGesture("hold-tap")) return;
+    if (!runGesture(granularity === "word" ? "hold-tap" : "hold-line-tap")) return;
     triggerPulse(setShowPulse);
     noteGuideSignal("sync.holdTap");
-  }, [runGesture, setShowPulse]);
+  }, [runGesture, granularity, setShowPulse]);
 
   const handleReset = useCallback(async () => {
     ignoreNextHoldEndRef.current = false;

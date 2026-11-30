@@ -636,4 +636,23 @@ describe("how a gesture ends the previous slot", () => {
     const shifted = apply(lines, run(lines, "tap-line", [0, 0], 11));
     expect(run(shifted, "tap-line", [1, 0], 12.5)?.lineUpdates).toContainEqual({ id: "l0", updates: { end: 12.5 } });
   });
+
+  it("regression: hold-line-start and hold-line-end on a multi-word line advance to the next line", () => {
+    const lines = [createLine({ id: "l0", text: "hello world" }), createLine({ id: "l1", text: "next line" })];
+    const startCommit = run(lines, "hold-line-start", [0, 0], 2);
+    expect(startCommit?.lineUpdates).toEqual([{ id: "l0", updates: { begin: 2, end: 2 } }]);
+    expect(startCommit?.nextCursor).toEqual({ lineIndex: 0, wordIndex: 0 });
+
+    const opened = apply(lines, startCommit);
+    const endCommit = run(opened, "hold-line-end", [0, 0], 3.5);
+    expect(endCommit?.lineUpdates).toEqual([{ id: "l0", updates: { end: 3.5 } }]);
+    expect(endCommit?.nextCursor).toEqual({ lineIndex: 1, wordIndex: 0 });
+
+    const tapCommit = run(opened, "hold-line-tap", [0, 0], 3.5);
+    expect(tapCommit?.lineUpdates).toEqual([
+      { id: "l0", updates: { end: 3.5 } },
+      { id: "l1", updates: { begin: 3.5, end: 3.5 } },
+    ]);
+    expect(tapCommit?.nextCursor).toEqual({ lineIndex: 1, wordIndex: 0 });
+  });
 });

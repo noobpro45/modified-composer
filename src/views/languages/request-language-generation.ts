@@ -1,5 +1,8 @@
+import type { LanguageProviderMode } from "@/domain/language/ai-providers";
 import type { LyricLine } from "@/domain/line/model";
+import { aiLanguageProvider } from "@/services/ai-language-provider";
 import { googleLanguageProvider } from "@/services/google-language-provider";
+import { useSettingsStore } from "@/stores/settings";
 import type { TranslationGeneration, TransliterationGeneration } from "@/views/languages/generated-language-updates";
 import { languageGenerationInputs } from "@/views/languages/generation-inputs";
 
@@ -11,6 +14,7 @@ interface LanguageGenerationRequest {
   sourceLanguage: string;
   signal: AbortSignal;
   romanizationCase?: "preserve" | "lowercase";
+  providerMode?: LanguageProviderMode;
 }
 
 interface LanguageGenerationResult {
@@ -25,20 +29,22 @@ interface LanguageGenerationResult {
 
 async function requestLanguageGeneration(
   lines: readonly LyricLine[],
-  { translations, transliteration, sourceLanguage, signal, romanizationCase }: LanguageGenerationRequest,
+  { translations, transliteration, sourceLanguage, signal, romanizationCase, providerMode }: LanguageGenerationRequest,
 ): Promise<LanguageGenerationResult> {
+  const mode = providerMode ?? useSettingsStore.getState().languageProvider;
+  const provider = mode === "ai" ? aiLanguageProvider : googleLanguageProvider;
   const { mainInputs, bgInputs } = languageGenerationInputs(lines);
   const [romanizationResults, translationResults] = await Promise.all([
     transliteration
       ? Promise.all([
-          googleLanguageProvider.transliterate(mainInputs, sourceLanguage, signal),
-          googleLanguageProvider.transliterate(bgInputs, sourceLanguage, signal),
+          provider.transliterate(mainInputs, sourceLanguage, signal),
+          provider.transliterate(bgInputs, sourceLanguage, signal),
         ])
       : Promise.resolve(null),
     Promise.all(
       translations.flatMap((language) => [
-        googleLanguageProvider.translate(mainInputs, language, sourceLanguage, signal),
-        googleLanguageProvider.translate(bgInputs, language, sourceLanguage, signal),
+        provider.translate(mainInputs, language, sourceLanguage, signal),
+        provider.translate(bgInputs, language, sourceLanguage, signal),
       ]),
     ),
   ]);

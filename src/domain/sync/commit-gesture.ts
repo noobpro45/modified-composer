@@ -7,6 +7,7 @@ import { type LineUpdate, type LooseLine, type LyricLine, reconcileLine } from "
 import { clampShiftDelta, shiftLineTiming, shiftWords } from "@/domain/line/shift";
 import { isSyncableLine } from "@/domain/line/sync-progress";
 import { type SyncCursor, type SyncSlot, advanceCursor, previousSlot, slotBounds } from "@/domain/sync/cursor";
+import { closeHeldLine, closeHeldWord } from "@/domain/sync/hold-close";
 import { type SkippedInstance, skippedSharedInstances } from "@/domain/sync/skipped-instances";
 import { closeSlotWords, closingUpdate, previousSlotEnd, tapEnd } from "@/domain/sync/slot-close";
 import { enforceOrderAround } from "@/domain/word/order";
@@ -15,7 +16,15 @@ import { createInitialBgWords, splitIntoWordsWithMeta } from "@/utils/sync-helpe
 
 // -- Types --------------------------------------------------------------------
 
-type SyncGesture = "tap-word" | "tap-line" | "hold-start" | "hold-end" | "hold-tap";
+type SyncGesture =
+  | "tap-word"
+  | "tap-line"
+  | "hold-start"
+  | "hold-end"
+  | "hold-tap"
+  | "hold-line-start"
+  | "hold-line-end"
+  | "hold-line-tap";
 
 interface GestureContext {
   cursor: SyncCursor;
@@ -154,7 +163,7 @@ function writeWord(lines: readonly LyricLine[], gestureCtx: GestureContext, open
 
 // -- Line slot writing ------------------------------------------------------------
 
-function writeLine(lines: readonly LyricLine[], gestureCtx: GestureContext): SlotWrite | null {
+function writeLine(lines: readonly LyricLine[], gestureCtx: GestureContext, open = false): SlotWrite | null {
   const ctx = withJumpPastSkipped(lines, gestureCtx, "line");
   const { cursor } = ctx;
   const line = lines[cursor.lineIndex];
@@ -167,9 +176,10 @@ function writeLine(lines: readonly LyricLine[], gestureCtx: GestureContext): Slo
   const oldMain = mainBounds(line);
   const delta = oldMain ? clampShiftDelta([line], Math.max(ctx.time, floor) - oldMain.begin, range) : 0;
   const begin = oldMain ? oldMain.begin + delta : Math.max(ctx.time, floor);
-  const updates: Partial<LyricLine> = oldMain
-    ? withSeededBackgroundUpdate(line, shiftLineTiming(line, delta))
-    : { begin, end: begin, ...backgroundFor(line, begin) };
+  const updates: Partial<LyricLine> =
+    oldMain && (!open || line.words?.length)
+      ? withSeededBackgroundUpdate(line, shiftLineTiming(line, delta))
+      : { begin, end: begin, ...backgroundFor(line, begin) };
 
   return {
     update: { id: line.id, updates },
@@ -183,33 +193,11 @@ function writeLine(lines: readonly LyricLine[], gestureCtx: GestureContext): Slo
         keepsSetEnds: false,
         replacedBegin: oldMain?.begin,
         begin,
-        open: false,
+        open,
         jumped: ctx.jumped,
         defaultWordDuration: ctx.defaultWordDuration,
       }),
     ),
-  };
-}
-
-// -- Hold close -------------------------------------------------------------------
-
-interface ClosedHold {
-  update: LineUpdate;
-  clampedTo: number | null;
-  closeEnd: number;
-}
-
-function closeHeld(lines: readonly LyricLine[], cursor: SyncCursor, time: number): ClosedHold | null {
-  const line = lines[cursor.lineIndex];
-  if (!line) return null;
-  const held = line.words?.[cursor.wordIndex];
-  if (!held || held.begin !== held.end) return null;
-
-  const words = enforceOrderAround(closeSlotWords(line.words ?? [], cursor.wordIndex, time), cursor.wordIndex);
-  return {
-    update: { id: line.id, updates: { words } },
-    clampedTo: time < held.begin ? held.begin : null,
-    closeEnd: Math.max(time, held.begin),
   };
 }
 
@@ -244,39 +232,36 @@ function slotWriteToUpdates(write: SlotWrite): LineUpdate[] {
 // -- Dispatcher -------------------------------------------------------------------
 
 function commitGesture(lines: readonly LyricLine[], gesture: SyncGesture, ctx: GestureContext): GestureCommit | null {
-  if (gesture === "tap-word" || gesture === "hold-start") {
-    const open = gesture === "hold-start";
-    const write = writeWord(lines, ctx, open);
+  const isLine =
+    gesture === "tap-line" ||
+    gesture === "hold-line-start" ||
+    gesture === "hold-line-end" ||
+    gesture === "hold-line-tap";
+  const granularity = isLine ? "line" : "word";
+  const writeSlot = isLine ? writeLine : writeWord;
+
+  if (gesture === "tap-word" || gesture === "hold-start" || gesture === "tap-line" || gesture === "hold-line-start") {
+    const open = gesture === "hold-start" || gesture === "hold-line-start";
+    const write = writeSlot(lines, ctx, open);
     if (!write) return null;
     return {
       lineUpdates: slotWriteToUpdates(write),
-      nextCursor: open ? ctx.cursor : advanceCursor(lines, ctx.cursor, "word"),
+      nextCursor: open ? ctx.cursor : advanceCursor(lines, ctx.cursor, granularity),
       nextJumped: open ? ctx.jumped : false,
       clampedTo: write.clampedTo,
     };
   }
 
-  if (gesture === "tap-line") {
-    const write = writeLine(lines, ctx);
-    if (!write) return null;
-    return {
-      lineUpdates: slotWriteToUpdates(write),
-      nextCursor: advanceCursor(lines, ctx.cursor, "line"),
-      nextJumped: false,
-      clampedTo: write.clampedTo,
-    };
-  }
-
-  const closed = closeHeld(lines, ctx.cursor, ctx.time);
+  const closed = (isLine ? closeHeldLine : closeHeldWord)(lines, ctx.cursor, ctx.time);
   if (!closed) return null;
-  const nextCursor = advanceCursor(lines, ctx.cursor, "word");
+  const nextCursor = advanceCursor(lines, ctx.cursor, granularity);
 
-  if (gesture === "hold-end") {
+  if (gesture === "hold-end" || gesture === "hold-line-end") {
     return { lineUpdates: [closed.update], nextCursor, nextJumped: false, clampedTo: closed.clampedTo };
   }
 
   const linesAfterClose = applyLineUpdates(lines, [closed.update]);
-  const opened = writeWord(linesAfterClose, { ...ctx, cursor: nextCursor, jumped: true, time: closed.closeEnd }, true);
+  const opened = writeSlot(linesAfterClose, { ...ctx, cursor: nextCursor, jumped: true, time: closed.closeEnd }, true);
   const lineUpdates = opened ? mergeUpdates([closed.update], [opened.update]) : [closed.update];
   return { lineUpdates, nextCursor, nextJumped: false, clampedTo: closed.clampedTo };
 }

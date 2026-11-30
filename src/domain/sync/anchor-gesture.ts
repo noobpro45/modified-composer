@@ -41,8 +41,10 @@ interface StoredSyncPosition {
 // -- Functions ----------------------------------------------------------------
 
 function anchorSlotOf(lines: readonly LyricLine[], gesture: SyncGesture, cursor: SyncCursor): SyncCursor | null {
-  if (gesture === "hold-end") return null;
-  return gesture === "hold-tap" ? advanceCursor(lines, cursor, "word") : cursor;
+  if (gesture === "hold-end" || gesture === "hold-line-end") return null;
+  if (gesture === "hold-tap") return advanceCursor(lines, cursor, "word");
+  if (gesture === "hold-line-tap") return advanceCursor(lines, cursor, "line");
+  return cursor;
 }
 
 // The anchor instance is written as if it had its own timing, so the shared range of its old position does not floor the tap.
