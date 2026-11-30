@@ -37,8 +37,9 @@ The heavy tools are there when a song asks for them. Composer can separate the v
 
 - **Standalone Windows Application**: Packaged with [Wails v2](https://wails.io) as a native Windows x64 binary.
 - **Hardware-accelerated WebGPU/DirectX**: Bypasses browser memory quotas and persistent storage limitations.
-- **Local Proxy Bridge**: Built-in Go bridge proxies external API requests and model downloads, bypassing Cloudflare/CORS origin blocks seamlessly.
+- **Local Proxy Bridge & MCP Relay**: Built-in Go bridge proxies external API requests and model downloads (bypassing Cloudflare/CORS origin blocks) and relays Streamable HTTP MCP requests (`/mcp`) so AI agents can edit lyrics and transliterations.
 - **Bilingual Timeline Display**: View original lyrics and romanization simultaneously directly on the word blocks.
+- **Multi-Provider AI Translation & Romanization**: Choose between Google Translate or your own AI provider API key (Gemini, OpenAI, OpenRouter, Anthropic, or custom OpenAI-compatible endpoints) for generating translations and romanizations.
 
 ## How it works
 
@@ -59,7 +60,7 @@ Your work saves automatically as you go. Audio files you load stay on your machi
 - Syllable splitting, so each part of a word gets its own timing.
 - Linked groups for repeated sections like choruses. Edit one instance and the others follow, timing included.
 - Vocal separation that isolates the vocal stem in the browser, so you can sync against the voice alone.
-- HubertFA auto-alignment for automatic word timing from tapped line timing (English, Japanese, Chinese).
+- HubertFA auto-alignment for automatic word timing from tapped line timing, including background vocals and multi-language phone tables.
 
 ### Unison Ecosystem
 

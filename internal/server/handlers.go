@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime/pprof"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/better-lyrics/composer-bridge/internal/activity"
@@ -92,6 +93,16 @@ type Handlers struct {
 	Emitter     events.Emitter
 	EmitterCtx  context.Context
 	State       *bridgestate.Holder
+
+	mcpOnce sync.Once
+	mcp     *mcpRelay
+}
+
+func (h *Handlers) getMCPRelay() *mcpRelay {
+	h.mcpOnce.Do(func() {
+		h.mcp = newMCPRelay()
+	})
+	return h.mcp
 }
 
 // Router returns the bridge's HTTP mux. Wrap with WithCORS at the call site for browser access.
@@ -102,7 +113,23 @@ func (h *Handlers) Router() http.Handler {
 	mux.HandleFunc("GET /thumb/{id}", h.Thumb)
 	mux.HandleFunc("POST /import", h.Import)
 	mux.HandleFunc("GET /debug/goroutines", h.DebugGoroutines)
-	for _, p := range []string{"OPTIONS /audio/{id}", "OPTIONS /thumb/{id}", "OPTIONS /import", "OPTIONS /health", "OPTIONS /debug/goroutines"} {
+	mux.HandleFunc("GET /agent/connect", h.AgentConnect)
+	mux.HandleFunc("POST /agent/state", h.AgentState)
+	mux.HandleFunc("POST /agent/result", h.AgentResult)
+	mux.HandleFunc("POST /mcp", h.MCP)
+	mux.HandleFunc("GET /mcp", h.MCP)
+	mux.HandleFunc("DELETE /mcp", h.MCP)
+	for _, p := range []string{
+		"OPTIONS /audio/{id}",
+		"OPTIONS /thumb/{id}",
+		"OPTIONS /import",
+		"OPTIONS /health",
+		"OPTIONS /debug/goroutines",
+		"OPTIONS /agent/connect",
+		"OPTIONS /agent/state",
+		"OPTIONS /agent/result",
+		"OPTIONS /mcp",
+	} {
 		mux.HandleFunc(p, h.preflight)
 	}
 	return mux

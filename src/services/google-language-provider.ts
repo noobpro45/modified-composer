@@ -2,6 +2,7 @@ import type { TransliterationSegment } from "@/domain/language/model";
 import { wholeLineSegments } from "@/domain/language/manual-segments";
 import { containsNonLatin, detectNonLatinLanguage } from "@/domain/language/script-detection";
 import { DASHES, normalizeTransliterationForEditing } from "@/domain/language/transliteration-format";
+import { fetchGoogleJson } from "@/services/google-language-fetch";
 import {
   parseGoogleTranslationResponse,
   parseGoogleTransliterationResponse,
@@ -29,6 +30,13 @@ const transliterationCache = new Map<
   string,
   { text: string | null; detectedLanguage: string; segments: TransliterationSegment[] }
 >();
+const inFlightTranslations = new Map<string, Promise<{ text: string | null; detectedLanguage: string }>>();
+const inFlightTransliterations = new Map<
+  string,
+  Promise<{ text: string | null; detectedLanguage: string; segments: TransliterationSegment[] }>
+>();
+
+const DEFAULT_CONCURRENCY = 4;
 
 interface ProtectedLiteralDashes {
   text: string;
@@ -80,48 +88,67 @@ function romanizationEndpoint(sourceLanguage: string, text: string): string {
   return `${apiEndpoint()}?${query.toString()}`;
 }
 
-async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, { cache: "no-store", signal });
-  if (!response.ok) throw new Error(`Google Translate returned ${response.status}`);
-  return response.json();
-}
-
 async function translateOne(text: string, targetLanguage: string, sourceLanguage: string, signal?: AbortSignal) {
   const key = `${sourceLanguage}\u0000${targetLanguage}\u0000${text}`;
   const cached = translationCache.get(key);
   if (cached) return cached;
-  const data = await fetchJson(endpoint({ sl: sourceLanguage, tl: targetLanguage, q: text }), signal);
-  const { text: translated, detectedLanguage } = parseGoogleTranslationResponse(data);
-  const result = {
-    text: translated && translated.localeCompare(text, undefined, { sensitivity: "accent" }) !== 0 ? translated : null,
-    detectedLanguage,
-  };
-  translationCache.set(key, result);
-  return result;
+  const pending = inFlightTranslations.get(key);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const data = await fetchGoogleJson(endpoint({ sl: sourceLanguage, tl: targetLanguage, q: text }), signal);
+    const { text: translated, detectedLanguage } = parseGoogleTranslationResponse(data);
+    const result = {
+      text:
+        translated && translated.localeCompare(text, undefined, { sensitivity: "accent" }) !== 0 ? translated : null,
+      detectedLanguage,
+    };
+    translationCache.set(key, result);
+    return result;
+  })();
+
+  inFlightTranslations.set(key, task);
+  try {
+    return await task;
+  } finally {
+    inFlightTranslations.delete(key);
+  }
 }
 
 async function transliterateOne(text: string, sourceLanguage: string, signal?: AbortSignal) {
   const key = `${sourceLanguage}\u0000${text}`;
   const cached = transliterationCache.get(key);
   if (cached) return cached;
-  const protectedSource = protectLiteralDashes(text);
-  const data = await fetchJson(romanizationEndpoint(sourceLanguage || "auto", protectedSource.text), signal);
-  const parsed = parseGoogleTransliterationResponse(data);
-  const detectedLanguage = parsed.detectedLanguage || sourceLanguage;
-  const rawJoined = parsed.text;
-  const normalized = normalizeGoogleTransliteration(rawJoined);
-  const restored = restoreLiteralDashes(normalized, protectedSource.dashes);
-  // The endpoint is undocumented. If a marker does not round-trip, preserve
-  // Google's punctuation instead of guessing which dash was literal.
-  const joined = restored ?? normalizeTransliterationForEditing(rawJoined);
-  const segments = joined ? wholeLineSegments(text, joined) : [];
-  const result = {
-    text: joined && joined.localeCompare(text, undefined, { sensitivity: "accent" }) !== 0 ? joined : null,
-    detectedLanguage,
-    segments,
-  };
-  transliterationCache.set(key, result);
-  return result;
+  const pending = inFlightTransliterations.get(key);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const protectedSource = protectLiteralDashes(text);
+    const data = await fetchGoogleJson(romanizationEndpoint(sourceLanguage || "auto", protectedSource.text), signal);
+    const parsed = parseGoogleTransliterationResponse(data);
+    const detectedLanguage = parsed.detectedLanguage || sourceLanguage;
+    const rawJoined = parsed.text;
+    const normalized = normalizeGoogleTransliteration(rawJoined);
+    const restored = restoreLiteralDashes(normalized, protectedSource.dashes);
+    // The endpoint is undocumented. If a marker does not round-trip, preserve
+    // Google's punctuation instead of guessing which dash was literal.
+    const joined = restored ?? normalizeTransliterationForEditing(rawJoined);
+    const segments = joined ? wholeLineSegments(text, joined) : [];
+    const result = {
+      text: joined && joined.localeCompare(text, undefined, { sensitivity: "accent" }) !== 0 ? joined : null,
+      detectedLanguage,
+      segments,
+    };
+    transliterationCache.set(key, result);
+    return result;
+  })();
+
+  inFlightTransliterations.set(key, task);
+  try {
+    return await task;
+  } finally {
+    inFlightTransliterations.delete(key);
+  }
 }
 
 function shouldUseScriptFallback(sourceLanguage: string, inferredLanguage: string): boolean {
@@ -144,7 +171,7 @@ async function transliterateWithFallback(text: string, sourceLanguage: string, s
 async function settleWithLimit<T, R>(
   items: T[],
   worker: (item: T) => Promise<R>,
-  limit = 2,
+  limit = DEFAULT_CONCURRENCY,
 ): Promise<{ results: (R | null)[]; error?: string }> {
   const results: (R | null)[] = new Array(items.length).fill(null);
   let cursor = 0;

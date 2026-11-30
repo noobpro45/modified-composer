@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { AiProviderPreset, LanguageProviderMode } from "@/domain/language/ai-providers";
 import type { MusicBrainzLookup } from "@/domain/musicbrainz/lookup-mode";
 import { DEFAULT_PITCH_LINE_MODE, type PitchLineMode } from "@/domain/pitch/pitch-line-mode";
 import type { LibrarySort } from "@/domain/project/library-order";
@@ -96,6 +97,11 @@ interface SettingsState extends AlignmentSettings, SnapSettings, SpectrumSetting
   languageAutoGenerate: LanguageAutoGenerate;
   languageDefaultTarget: string;
   romanizationCase: RomanizationCase;
+  languageProvider: LanguageProviderMode;
+  aiProviderPreset: AiProviderPreset;
+  aiApiKey: string;
+  aiBaseUrl: string;
+  aiModel: string;
 
   confirmReplaceLyrics: boolean;
   confirmSyncReset: boolean;
@@ -194,6 +200,11 @@ const DEFAULTS: SettingsState = {
   languageAutoGenerate: "auto",
   languageDefaultTarget: "en",
   romanizationCase: "preserve",
+  languageProvider: "unset",
+  aiProviderPreset: "gemini",
+  aiApiKey: "",
+  aiBaseUrl: "",
+  aiModel: "gemini-3.8-flash",
 
   confirmReplaceLyrics: true,
   confirmSyncReset: true,

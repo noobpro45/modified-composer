@@ -59,6 +59,14 @@ const SETTINGS_CATALOG = {
     keywords: ["mcp", "ai", "agent", "claude", "codex", "llm", "translation", "transliteration", "align"],
     settingKey: "mcpAccess",
   },
+  languageProvider: {
+    section: "advanced",
+    label: "Translation & transliteration provider",
+    description:
+      "Choose between Google Translate or an AI provider (Gemini, OpenAI, OpenRouter, Anthropic, or custom).",
+    keywords: ["ai", "gemini", "openai", "openrouter", "anthropic", "api key", "model", "translate"],
+    settingKey: "languageProvider",
+  },
   cobaltInstances: {
     section: "advanced",
     label: "Cobalt instances",

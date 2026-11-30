@@ -2,6 +2,7 @@ import { languageSourceFingerprint } from "@/domain/language/fingerprint";
 import type { LyricLine } from "@/domain/line/model";
 import { googleLanguageProvider } from "@/services/google-language-provider";
 import { useProjectStore } from "@/stores/project";
+import { useSettingsStore } from "@/stores/settings";
 import { LanguagesPanel } from "@/views/languages";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +42,7 @@ describe("language generation lifecycle", () => {
     requestedTargets = [];
     transliterationRequests = 0;
     defer = false;
+    useSettingsStore.getState().set("languageProvider", "google");
     useProjectStore.getState().setMetadata({ language: "ja" });
     useProjectStore.getState().setLines([{ id: "line", text: source, agentId: "v1" }]);
     useProjectStore.getState().setActiveTab("languages");

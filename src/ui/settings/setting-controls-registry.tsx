@@ -9,6 +9,7 @@ import { AlignmentModelSetting } from "@/ui/settings/alignment-model-setting";
 import { BridgeSection } from "@/ui/settings/bridge-section";
 import { CobaltInstancesSetting } from "@/ui/settings/cobalt-instances-setting";
 import { DefaultPlaybackRateSetting } from "@/ui/settings/default-playback-rate-setting";
+import { LanguageProviderSetting } from "@/ui/settings/language-provider-setting";
 import { LibraryViewSetting } from "@/ui/settings/library-view-setting";
 import { McpAccessSetting } from "@/ui/settings/mcp-access-setting";
 import { LoupeSizeSetting } from "@/ui/settings/loupe-size/loupe-size-setting";
@@ -84,6 +85,7 @@ const SETTING_CONTROLS: Record<SettingId, SettingControl> = {
       { value: "manual", label: "Manual" },
     ],
   },
+  languageProvider: { kind: "custom", Component: LanguageProviderSetting },
   languageDefaultTarget: {
     kind: "select",
     options: [

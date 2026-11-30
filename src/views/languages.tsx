@@ -9,6 +9,7 @@ import { Select } from "@/ui/select";
 import { watchGenerationEdits } from "@/views/languages/generation-edit-guard";
 import { LANGUAGE_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from "@/views/languages/language-options";
 import { LanguageTrackBar } from "@/views/languages/language-track-bar";
+import { LanguageProviderModal } from "@/views/languages/language-provider-modal";
 import { LanguageLineEditor } from "@/views/languages/line-editor";
 import { mergeGeneratedLanguageUpdates } from "@/views/languages/merge-generated-language-updates";
 import { PasteImportModal } from "@/views/languages/paste-import-modal";
@@ -51,10 +52,18 @@ const LanguagesPanel: React.FC = () => {
     kind: "transliteration" | "translation";
     language: string;
   } | null>(null);
+  const [pendingGeneration, setPendingGeneration] = useState<{
+    requestedTargets: string[];
+    options: GenerationOptions;
+  } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sourceLanguage = metadata.language || "auto";
   const generate = useCallback(
     async (requestedTargets: string[], options: GenerationOptions = {}) => {
+      if (useSettingsStore.getState().languageProvider === "unset") {
+        setPendingGeneration({ requestedTargets, options });
+        return;
+      }
       const {
         force = false,
         source: requestedSource = sourceLanguage,
@@ -268,6 +277,15 @@ const LanguagesPanel: React.FC = () => {
           }}
         />
       )}
+      <LanguageProviderModal
+        isOpen={pendingGeneration !== null}
+        onClose={() => setPendingGeneration(null)}
+        onReady={() => {
+          const pending = pendingGeneration;
+          setPendingGeneration(null);
+          if (pending) void generate(pending.requestedTargets, pending.options);
+        }}
+      />
     </div>
   );
 };
