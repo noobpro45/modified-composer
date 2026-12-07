@@ -33,10 +33,8 @@ func WithCORS(next http.Handler, allowedFn func() []string) http.Handler {
 		h := w.Header()
 		h.Set("Access-Control-Allow-Origin", origin)
 		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		h.Set("Access-Control-Allow-Headers", "Content-Type, Range")
-		h.Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, X-Track-Title, X-Track-Artist, X-Track-Album, X-Track-ISRC")
+		h.Set("Access-Control-Allow-Headers", "Content-Type")
 		h.Set("Access-Control-Max-Age", "86400")
-		h.Set("Cross-Origin-Resource-Policy", "cross-origin")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -48,17 +46,17 @@ func WithCORS(next http.Handler, allowedFn func() []string) http.Handler {
 // firstPartyOrigins are CORS-allowed on every request regardless of the user's
 // configured AllowedOrigins. The composer web app gained a new domain; forcing it
 // here means the move reaches installs whose saved config predates it, with no
-// settings edit. ponytail: compiled in, not fetched, so an already-running old
-// binary only picks it up after it updates; add a remote-fetched allowlist if that
-// ever matters.
+// settings edit. Compiled in, not fetched, so an already-running old binary only
+// picks it up after it updates.
 var firstPartyOrigins = []string{
 	"https://composer.boidu.dev",
 	"https://composer.betterlyrics.org",
-	"http://localhost:5173",
-	"http://localhost:5174",
-	"http://127.0.0.1:5173",
-	"http://127.0.0.1:5174",
 }
+
+// OriginAllowed reports whether origin passes the same policy WithCORS applies,
+// for endpoints that must refuse other origins outright rather than only
+// withhold CORS headers.
+func OriginAllowed(origin string, allowed []string) bool { return originAllowed(origin, allowed) }
 
 func originAllowed(origin string, allowed []string) bool {
 	target := normalizeOrigin(origin)
@@ -114,6 +112,8 @@ func matchOrigin(pattern, origin string) bool {
 	return ok && len(host) > len(suffix)+1 && strings.HasSuffix(host, "."+suffix) && !strings.HasPrefix(host, ".")
 }
 
+func normalizeOrigin(o string) string { return strings.TrimRight(o, "/") }
+
 func isWailsOrigin(target string) bool {
 	if target == "http://wails.localhost" || strings.HasPrefix(target, "http://wails.localhost:") {
 		return true
@@ -126,5 +126,3 @@ func isWailsOrigin(target string) bool {
 	}
 	return false
 }
-
-func normalizeOrigin(o string) string { return strings.TrimRight(o, "/") }

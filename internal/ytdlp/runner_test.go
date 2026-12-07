@@ -265,8 +265,7 @@ func TestFetchInfo_ArgvIncludesRegressionFlags(t *testing.T) {
 	msg := err.Error()
 	wantSubstrs := []string{
 		"--no-playlist",
-		"--no-warnings",
-		"youtube:player_client=tv_embedded;player_skip=configs,initial_data",
+		"youtube:player_skip=configs,initial_data",
 		"-j",
 		"--skip-download",
 		"https://www.youtube.com/watch?v=ZEcqHA7dbwM",
@@ -291,9 +290,8 @@ func TestStreamAudio_ArgvIncludesRegressionFlags(t *testing.T) {
 		"bestaudio[acodec=opus][ext=webm]/bestaudio[ext=webm]/bestaudio[protocol!*=m3u8]/best[protocol!*=m3u8]/bestaudio/best",
 		"-o",
 		"--quiet",
-		"--no-warnings",
 		"--no-playlist",
-		"youtube:player_client=tv_embedded;player_skip=configs,initial_data",
+		"youtube:player_skip=configs,initial_data",
 		"https://www.youtube.com/watch?v=ZEcqHA7dbwM",
 	}
 	for _, s := range wantSubstrs {
@@ -477,5 +475,41 @@ func TestStreamAudio_DefaultExcludesWebMusic(t *testing.T) {
 	}
 	if strings.Contains(string(argv), "web_music") {
 		t.Fatalf("argv unexpectedly contains web_music when preferPremium=false: %s", argv)
+	}
+}
+
+const unboundLocalCrash = `ERROR: cannot access local variable 'new_player_ytcfg' where it is not associated with a value`
+
+func countRuns(t *testing.T, body string) (string, func() int) {
+	t.Helper()
+	counter := filepath.Join(t.TempDir(), "runs")
+	script := writeFakeYtdlp(t, `echo run >> `+counter+`; `+body)
+	return script, func() int {
+		raw, err := os.ReadFile(counter)
+		if err != nil {
+			t.Fatalf("read run counter: %v", err)
+		}
+		return strings.Count(string(raw), "run")
+	}
+}
+
+func TestFetchInfo_UnrelatedFailureIsNotRetried(t *testing.T) {
+	script, runs := countRuns(t, `echo "ERROR: [youtube] ZEcqHA7dbwM: Video unavailable" >&2; exit 1`)
+	if _, err := FetchInfo(context.Background(), script, "ZEcqHA7dbwM", "", false); err == nil {
+		t.Fatal("FetchInfo: want error")
+	}
+	if n := runs(); n != 1 {
+		t.Errorf("yt-dlp runs: got %d, want 1", n)
+	}
+}
+
+func TestStreamAudio_CrashAfterAudioReachedWriterIsNotRetried(t *testing.T) {
+	script, runs := countRuns(t, `printf 'partial'; echo "`+unboundLocalCrash+`" >&2; exit 1`)
+	var buf bytes.Buffer
+	if err := StreamAudio(context.Background(), script, "ZEcqHA7dbwM", "opus", "", false, &buf); err == nil {
+		t.Fatal("StreamAudio: want error")
+	}
+	if n := runs(); n != 1 || buf.String() != "partial" {
+		t.Errorf("runs %d, writer %q; want 1 run and the partial bytes once", n, buf.String())
 	}
 }

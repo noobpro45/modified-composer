@@ -6,6 +6,10 @@ export function AudioCacheDir() {
   return window['go']['app']['App']['AudioCacheDir']();
 }
 
+export function AudioFormat() {
+  return window['go']['app']['App']['AudioFormat']();
+}
+
 export function AutoDownloadToLibrary() {
   return window['go']['app']['App']['AutoDownloadToLibrary']();
 }

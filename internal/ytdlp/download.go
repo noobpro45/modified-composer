@@ -1,12 +1,14 @@
 package ytdlp
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 )
 
 // FormatSelector maps a user-facing format key (opus / m4a / webm / mp3) to the
@@ -15,10 +17,9 @@ import (
 // whatever audio (or audio+video) yt-dlp can produce. Unknown keys behave like
 // opus.
 //
-// The opus chain is the wide one because the bridge's player_client config
-// (web_music, android_vr, web_safari) frequently does not expose itag 251
-// (WebM-Opus); the only audio-bearing formats those clients return are HLS
-// m3u8 (MPEG-TS) plus a single non-HLS mp4 with bundled AAC. So:
+// The opus chain is the wide one because some YouTube player clients do not
+// expose itag 251 (WebM-Opus); the only audio-bearing formats they return are
+// HLS m3u8 (MPEG-TS) plus a single non-HLS mp4 with bundled AAC. So:
 //
 //  1. itag 251 if available (WebM-Opus, smallest playable)
 //  2. any audio-only WebM (covers itag 249/250 / opus-low)
@@ -63,101 +64,129 @@ func FormatExtension(format string) string {
 }
 
 // DownloadToFile runs yt-dlp to fetch audio for videoID using the chosen format
-// and writes it to destPath. Returns the resulting file size in bytes. Honors
+// and writes it to destPath. yt-dlp writes to a staging file next to destPath
+// that is renamed over destPath only on success: with --force-overwrites,
+// yt-dlp deletes an existing -o target before downloading, so pointing it at
+// destPath directly would lose the user's file whenever a re-download fails. Returns the resulting file size in bytes. Honors
 // ctx cancellation and rejects malformed video IDs before forking. An empty
 // cookiesPath omits the --cookies flag. When preferPremium is true, the
 // extractor-args chain tries YouTube Music's higher quality tier first.
-// dataDir is used to locate the managed ffmpeg binary for metadata embedding;
-// pass an empty string to skip the managed-path probe and rely on system PATH.
-func DownloadToFile(ctx context.Context, ytdlpPath, videoID, format, destPath, cookiesPath, dataDir string, preferPremium bool) (int64, error) {
-	if err := validateVideoID(videoID); err != nil {
-		return 0, err
-	}
-	args := []string{
-		"-f", FormatSelector(format),
-		"-o", destPath,
-		"--no-warnings",
-		"--no-playlist",
-		"--force-overwrites",
-		"--geo-bypass",
-		"--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0 Safari/537.36",
-		"--referer", "https://www.youtube.com/",
-		"--extractor-args", BuildExtractorArgs(preferPremium),
-	}
-	if cookiesPath != "" {
-		args = append(args, "--cookies", cookiesPath)
-	}
-	// Embed metadata and thumbnail when ffmpeg is available. Prefer the managed
-	// binary installed by bootstrapFfmpeg; fall back to any system ffmpeg on PATH.
-	ffmpegPath := ""
+func DownloadToFile(ctx context.Context, ytdlpPath, videoID, format, destPath, cookiesPath string, preferPremium bool) (int64, error) {
+	return downloadToFile(ctx, ytdlpPath, videoID, format, destPath, cookiesPath, "", preferPremium)
+}
+
+// DownloadToFileWithMetadata behaves like DownloadToFile, additionally embedding
+// metadata and cover art when a managed (under dataDir) or system ffmpeg binary
+// is available.
+func DownloadToFileWithMetadata(ctx context.Context, ytdlpPath, videoID, format, destPath, cookiesPath, dataDir string, preferPremium bool) (int64, error) {
+	ffmpegPath := resolveFfmpegPath(dataDir)
+	return downloadToFile(ctx, ytdlpPath, videoID, format, destPath, cookiesPath, ffmpegPath, preferPremium)
+}
+
+func resolveFfmpegPath(dataDir string) string {
 	if dataDir != "" {
 		managed := ffmpegBinaryPath(dataDir)
 		if _, err := os.Stat(managed); err == nil {
-			ffmpegPath = managed
+			return managed
 		}
 	}
-	if ffmpegPath == "" {
-		ffmpegPath, _ = exec.LookPath(ffmpegBinaryName())
+	p, _ := exec.LookPath(ffmpegBinaryName())
+	return p
+}
+
+func downloadToFile(ctx context.Context, ytdlpPath, videoID, format, destPath, cookiesPath, ffmpegPath string, preferPremium bool) (int64, error) {
+	if err := validateVideoID(videoID); err != nil {
+		return 0, err
 	}
-	baseArgs := args
+	staging, err := reserveStagingPath(destPath)
+	if err != nil {
+		return 0, err
+	}
+	defer removeStaging(staging)
+
+	runDownload := func(extraArgs ...string) error {
+		return run(ctx, ytdlpPath, "download", videoID, preferPremium, nil, func(extractorArgs string) []string {
+			args := []string{
+				"-f", FormatSelector(format),
+				"-o", staging,
+				"--no-playlist",
+				"--force-overwrites",
+				"--extractor-args", extractorArgs,
+			}
+			if cookiesPath != "" {
+				args = append(args, "--cookies", cookiesPath)
+			}
+			args = append(args, extraArgs...)
+			args = append(args, videoURL(videoID))
+			if format == "mp3" && len(extraArgs) == 0 {
+				args = append([]string{"--extract-audio", "--audio-format", "mp3"}, args...)
+			}
+			return args
+		})
+	}
+
 	if ffmpegPath != "" {
-		// First attempt: full quality with embedded metadata + cover art.
-		// --convert-thumbnails jpg converts YouTube's webp thumbnail to jpeg
-		// before embedding so mp3/m4a containers accept it.
-		fullArgs := append(append([]string{}, baseArgs...),
+		audioFmt := format
+		if audioFmt == "" {
+			audioFmt = "opus"
+		}
+		err = runDownload(
 			"--ffmpeg-location", ffmpegPath,
 			"--extract-audio",
-			"--audio-format", format,
+			"--audio-format", audioFmt,
 			"--audio-quality", "0",
 			"--embed-metadata",
 			"--convert-thumbnails", "jpg",
 			"--embed-thumbnail",
-			videoURL(videoID),
 		)
-		cmd := exec.CommandContext(ctx, ytdlpPath, fullArgs...)
-		cmd.WaitDelay = killWaitDelay
-		cmd.Env = execEnv()
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		if err := cmd.Run(); err == nil {
-			// Success with thumbnail — stat and return.
-			stat, err := os.Stat(destPath)
-			if err != nil {
-				return 0, fmt.Errorf("stat downloaded file: %w", err)
-			}
-			return stat.Size(), nil
+		if err != nil {
+			slog.Warn("yt-dlp thumbnail embedding failed, retrying without cover art", "videoID", videoID, "err", err)
+			_ = os.Remove(staging)
+			err = runDownload(
+				"--ffmpeg-location", ffmpegPath,
+				"--extract-audio",
+				"--audio-format", audioFmt,
+				"--audio-quality", "0",
+				"--embed-metadata",
+			)
 		}
-		// Thumbnail embedding failed (e.g. webp decoder unavailable in this
-		// ffmpeg build). Fall through to metadata-only retry.
-		slog.Warn("yt-dlp thumbnail embedding failed, retrying without cover art",
-			"videoID", videoID, "stderr", stderrTail(&stderr))
-		// Clean up any partial output before retry.
-		_ = os.Remove(destPath)
-
-		// Second attempt: metadata only, no thumbnail.
-		args = append(baseArgs,
-			"--ffmpeg-location", ffmpegPath,
-			"--extract-audio",
-			"--audio-format", format,
-			"--audio-quality", "0",
-			"--embed-metadata",
-			videoURL(videoID),
-		)
 	} else {
-		args = append(args, videoURL(videoID))
+		err = runDownload()
 	}
-
-	cmd := exec.CommandContext(ctx, ytdlpPath, args...)
-	cmd.WaitDelay = killWaitDelay
-	cmd.Env = execEnv()
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return 0, fmt.Errorf("yt-dlp download %s: %w (stderr: %s)", videoID, err, stderrTail(&stderr))
+	if err != nil {
+		return 0, err
+	}
+	if err := os.Rename(staging, destPath); err != nil {
+		return 0, fmt.Errorf("move downloaded file into place: %w", err)
 	}
 	stat, err := os.Stat(destPath)
 	if err != nil {
 		return 0, fmt.Errorf("stat downloaded file: %w", err)
 	}
 	return stat.Size(), nil
+}
+
+// reserveStagingPath creates a unique hidden file next to destPath for yt-dlp
+// to write into, so concurrent downloads of one track never share it. The
+// name keeps destPath's extension so yt-dlp's audio extraction, which rewrites
+// the extension, still lands on the same path.
+func reserveStagingPath(destPath string) (string, error) {
+	dir, base := filepath.Split(destPath)
+	ext := filepath.Ext(base)
+	f, err := os.CreateTemp(dir, "."+strings.TrimSuffix(base, ext)+".bridge-download-*"+ext)
+	if err != nil {
+		return "", fmt.Errorf("reserve download staging file: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return "", fmt.Errorf("reserve download staging file: %w", err)
+	}
+	return f.Name(), nil
+}
+
+func removeStaging(staging string) {
+	for _, p := range []string{staging, staging + ".part", staging + ".ytdl"} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("remove download staging file", "path", p, "err", err)
+		}
+	}
 }
