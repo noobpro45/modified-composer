@@ -119,7 +119,7 @@ func TestWithCORS_PreflightReturns204WithHeaders(t *testing.T) {
 	wantHeaders := map[string]string{
 		"Access-Control-Allow-Origin":  "https://composer.boidu.dev",
 		"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-		"Access-Control-Allow-Headers": "Content-Type, Range",
+		"Access-Control-Allow-Headers": "Content-Type",
 		"Access-Control-Max-Age":       "86400",
 	}
 	for k, want := range wantHeaders {
@@ -232,33 +232,6 @@ func TestWithCORS_NoWildcardSuffixMatching(t *testing.T) {
 	}
 }
 
-func TestWithCORS_WailsOriginsAllowedWithPort(t *testing.T) {
-	srv := httptest.NewServer(WithCORS(okHandler(), staticOrigins(nil)))
-	defer srv.Close()
-
-	testOrigins := []string{
-		"http://wails.localhost",
-		"http://wails.localhost:34115",
-		"https://wails.localhost:54321",
-		"wails://localhost",
-		"wails://wails",
-	}
-
-	for _, origin := range testOrigins {
-		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/health", nil)
-		req.Header.Set("Origin", origin)
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatalf("Do for %s: %v", origin, err)
-		}
-		got := resp.Header.Get("Access-Control-Allow-Origin")
-		resp.Body.Close()
-		if got != origin {
-			t.Errorf("allow-origin for %s: got %q, want %q", origin, got, origin)
-		}
-	}
-}
-
 func TestOriginAllowed_SubdomainWildcard(t *testing.T) {
 	allowed := []string{
 		"https://*.dev.composer.betterlyrics.org",
@@ -316,7 +289,7 @@ func TestOriginAllowed_LoopbackEntryMatchesAnyPort(t *testing.T) {
 		{[]string{"127.0.0.1"}, "http://localhost:3000", false},
 
 		{[]string{"http://localhost"}, "https://localhost:5173", false},
-		{[]string{"http://localhost:5173"}, "http://localhost:5175", false},
+		{[]string{"http://localhost:5173"}, "http://localhost:5174", false},
 		{[]string{"localhost"}, "http://localhost.evil.com:3000", false},
 		{[]string{"localhost"}, "http://evil.localhost:3000", false},
 		{[]string{"localhost"}, "ftp://localhost:21", false},

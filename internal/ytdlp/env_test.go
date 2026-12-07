@@ -10,9 +10,6 @@ import (
 
 func TestAugmentPATH(t *testing.T) {
 	sep := string(os.PathListSeparator)
-	p := func(parts ...string) string {
-		return strings.Join(parts, sep)
-	}
 	cases := []struct {
 		name      string
 		env       []string
@@ -22,27 +19,27 @@ func TestAugmentPATH(t *testing.T) {
 	}{
 		{
 			name:     "missing dirs prepended in order",
-			env:      []string{"PATH=" + p("/usr/bin", "/bin")},
+			env:      []string{"PATH=/usr/bin:/bin"},
 			extras:   []string{"/opt/homebrew/bin", "/opt/local/bin"},
-			wantPath: p("/opt/homebrew/bin", "/opt/local/bin", "/usr/bin", "/bin"),
+			wantPath: "/opt/homebrew/bin" + sep + "/opt/local/bin" + sep + "/usr/bin:/bin",
 		},
 		{
 			name:     "already-present dirs are not duplicated",
-			env:      []string{"PATH=" + p("/opt/homebrew/bin", "/usr/bin")},
+			env:      []string{"PATH=/opt/homebrew/bin:/usr/bin"},
 			extras:   []string{"/opt/homebrew/bin", "/opt/local/bin"},
-			wantPath: p("/opt/local/bin", "/opt/homebrew/bin", "/usr/bin"),
+			wantPath: "/opt/local/bin" + sep + "/opt/homebrew/bin:/usr/bin",
 		},
 		{
 			name:     "all dirs already present returns env unchanged",
-			env:      []string{"PATH=" + p("/opt/homebrew/bin", "/opt/local/bin", "/usr/bin")},
+			env:      []string{"PATH=/opt/homebrew/bin:/opt/local/bin:/usr/bin"},
 			extras:   []string{"/opt/homebrew/bin", "/opt/local/bin"},
-			wantPath: p("/opt/homebrew/bin", "/opt/local/bin", "/usr/bin"),
+			wantPath: "/opt/homebrew/bin:/opt/local/bin:/usr/bin",
 		},
 		{
 			name:     "dir present in the middle of PATH is still treated as present",
-			env:      []string{"PATH=" + p("/foo", "/opt/homebrew/bin", "/bar")},
+			env:      []string{"PATH=/foo:/opt/homebrew/bin:/bar"},
 			extras:   []string{"/opt/homebrew/bin"},
-			wantPath: p("/foo", "/opt/homebrew/bin", "/bar"),
+			wantPath: "/foo:/opt/homebrew/bin:/bar",
 		},
 		{
 			name:     "empty PATH var still gets extras",
@@ -66,19 +63,19 @@ func TestAugmentPATH(t *testing.T) {
 			name:     "empty-string extra is skipped, not prepended as ::",
 			env:      []string{"PATH=/usr/bin"},
 			extras:   []string{"", "/opt/homebrew/bin", ""},
-			wantPath: p("/opt/homebrew/bin", "/usr/bin"),
+			wantPath: "/opt/homebrew/bin:/usr/bin",
 		},
 		{
 			name:     "duplicate extras are deduped within the prepend list",
 			env:      []string{"PATH=/usr/bin"},
 			extras:   []string{"/opt/homebrew/bin", "/opt/homebrew/bin"},
-			wantPath: p("/opt/homebrew/bin", "/usr/bin"),
+			wantPath: "/opt/homebrew/bin:/usr/bin",
 		},
 		{
 			name:      "other env vars are preserved",
 			env:       []string{"HOME=/h", "PATH=/usr/bin", "USER=u"},
 			extras:    []string{"/opt/homebrew/bin"},
-			wantPath:  p("/opt/homebrew/bin", "/usr/bin"),
+			wantPath:  "/opt/homebrew/bin:/usr/bin",
 			wantOther: []string{"HOME=/h", "USER=u"},
 		},
 	}
@@ -184,5 +181,22 @@ func TestSetDenoBinDir_EmptyDoesNotPrependEmptyEntry(t *testing.T) {
 	// prepended an empty entry, equivalent to "." in PATH lookup rules).
 	if strings.HasPrefix(got, string(os.PathListSeparator)) {
 		t.Errorf("PATH %q starts with separator, indicating an empty prepended entry", got)
+	}
+}
+
+// Windows spells the variable "Path". os/exec dedups env keys
+// case-insensitively there and keeps the last one, so appending a separate
+// "PATH=" entry would replace the whole system Path with the deno dir.
+func TestAugmentPATH_RegressionWindowsMixedCaseKeyIsAugmentedInPlace(t *testing.T) {
+	prev := envKeysCaseInsensitive
+	envKeysCaseInsensitive = true
+	t.Cleanup(func() { envKeysCaseInsensitive = prev })
+	sep := string(os.PathListSeparator)
+
+	got := augmentPATH([]string{"Path=/sys", "HOME=/h"}, []string{"/deno"})
+
+	want := []string{"Path=/deno" + sep + "/sys", "HOME=/h"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

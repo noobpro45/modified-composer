@@ -12,6 +12,8 @@ import {ytdlp} from '../models';
 
 export function AudioCacheDir():Promise<string>;
 
+export function AudioFormat():Promise<string>;
+
 export function AutoDownloadToLibrary():Promise<boolean>;
 
 export function BridgePort():Promise<number>;
