@@ -1,10 +1,11 @@
-import type { LinkGroup } from "@/domain/group/template";
-import type { LyricLine } from "@/domain/line/model";
-import type { SyncCursor } from "@/domain/sync/cursor";
-import { foldedLineIds } from "@/domain/sync/folded-lines";
-import type { SkippedInstance } from "@/domain/sync/skipped-instances";
-import { laneGroupTags, placingInstanceName } from "@/views/sync/shared-sync-tags";
+import type { LinkGroup } from "@braccato/insync/group";
+import type { LyricLine } from "@braccato/insync/line";
+import type { SyncCursor } from "@braccato/insync/sync-cursor";
+import { foldedLineIds } from "@braccato/insync/sync-folded-lines";
+import type { SkippedInstance } from "@braccato/insync/sync-skipped-instances";
 import { useMemo } from "react";
+import { getSplitCharacter } from "@/utils/split-character";
+import { laneGroupTags, placingInstanceName } from "@/views/sync/shared-sync-tags";
 
 // -- Hooks --------------------------------------------------------------------
 
@@ -27,7 +28,7 @@ function useSharedSyncView(
   );
   const groupTags = useMemo(() => laneGroupTags(lines, groups, cursor), [lines, groups, cursor]);
   const placingName = useMemo(() => placingInstanceName(lines, groups, cursor), [lines, groups, cursor]);
-  const folded = useMemo(() => foldedLineIds(lines, groups, cursor), [lines, groups, cursor]);
+  const folded = useMemo(() => foldedLineIds(lines, groups, cursor, getSplitCharacter()), [lines, groups, cursor]);
   return { skippedLineIds, skippedByLastLineId, groupTags, folded, placingName };
 }
 

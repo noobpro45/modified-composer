@@ -1,16 +1,18 @@
+import { lineText } from "@braccato/insync/line-text";
+import { describe, expect, it } from "vitest";
 import { hasLyricLines } from "@/domain/project/lyrics-presence";
 import { restoreOpenProject } from "@/lib/open-project";
 import { openProjectIdSnapshot } from "@/lib/open-project-session";
+import { listProjectIndex } from "@/lib/project-repository";
 import { loadProjectRecord } from "@/lib/project-storage";
 import type { UnisonLyric } from "@/lib/unison/api-types";
-import { listProjectIndex } from "@/lib/project-repository";
 import { openUnisonLyric, openUnisonLyricFromLink } from "@/lib/unison/open-unison-lyric";
 import { useAudioStore } from "@/stores/audio";
 import { useProjectStore } from "@/stores/project";
 import { seedStoredProject, songTitled } from "@/test/projects";
 import { EDITOR_PATH } from "@/utils/app-routes";
+import { getSplitCharacter } from "@/utils/split-character";
 import { isYouTubeSourceFor } from "@/utils/youtube-source";
-import { describe, expect, it } from "vitest";
 
 // -- Constants ----------------------------------------------------------------
 
@@ -84,7 +86,7 @@ describe("openUnisonLyric", () => {
 
     const project = useProjectStore.getState();
     expect(openProjectIdSnapshot()).not.toBe("a");
-    expect(project.lines.map((line) => line.text)).toEqual([
+    expect(project.lines.map((line) => lineText(line, getSplitCharacter()))).toEqual([
       "Paper lanterns over the bay",
       "Quiet bells along the pier",
     ]);

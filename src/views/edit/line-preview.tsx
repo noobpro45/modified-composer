@@ -1,10 +1,10 @@
-import { getAgentColor } from "@/domain/agent/colors";
-import { cn } from "@/utils/cn";
-import { withoutSplitCharacter } from "@/utils/split-character";
-import { LinePreviewActions } from "@/views/edit/line-preview-actions";
-import type { ParsedLine } from "@/views/edit/parse-lyrics";
+import { getAgentColor } from "@braccato/insync/agent-colors";
+import { withoutSplitCharacter } from "@braccato/insync/split-character-text";
 import { IconLink } from "@tabler/icons-react";
 import { memo, useCallback } from "react";
+import { cn } from "@/utils/cn";
+import { LinePreviewActions } from "@/views/edit/line-preview-actions";
+import type { ParsedLine } from "@/views/edit/parse-lyrics";
 
 // -- Interfaces ---------------------------------------------------------------
 
@@ -205,7 +205,7 @@ const LinePreviewRow: React.FC<LinePreviewProps> = ({
             data-testid="line-preview-background"
             className="min-w-0 truncate pr-0.5 text-[12.5px] italic text-(--muted)"
           >
-            {line.backgroundText}
+            {withoutSplitCharacter(line.backgroundText, splitCharacter)}
           </span>
         )}
 

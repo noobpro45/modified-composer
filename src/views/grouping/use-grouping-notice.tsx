@@ -1,19 +1,22 @@
+import { groupRepeatingSections } from "@braccato/insync/commands/group-edits";
+import { NOTHING_SHARED } from "@braccato/insync/group-plans";
+import type { SharingOutcome } from "@braccato/insync/group-shared-placement";
+import { pluralize } from "@braccato/insync/pluralize";
+import { IconBulb, IconLink } from "@tabler/icons-react";
+import { useMemo } from "react";
 import { noteGuideSignal } from "@/lib/guide-signals";
 import { useAudioStore } from "@/stores/audio";
 import { useProjectStore } from "@/stores/project";
 import { useSettingsStore } from "@/stores/settings";
-import { type NoticeKind, hiddenByDismissal } from "@/ui/notices/notice-model";
+import { hiddenByDismissal, type NoticeKind } from "@/ui/notices/notice-model";
 import {
   replacedOwnTimingNote,
   showGroupActionToast,
   showKeptOwnTimingToast,
   showReplacedOwnTimingToast,
 } from "@/utils/group-toast";
-import { pluralize } from "@/utils/pluralize";
 import { groupingSuggestions } from "@/views/grouping/grouping-suggestions";
 import type { RepeatingSection } from "@/views/grouping/repeating-sections";
-import { IconBulb, IconLink } from "@tabler/icons-react";
-import { useMemo } from "react";
 
 const MODAL_LINE_MAX = 80;
 const MODAL_LINE_LIMIT = 6;
@@ -73,8 +76,12 @@ function dismissFingerprints(fingerprints: readonly string[]): void {
 
 function groupSections(sections: readonly RepeatingSection[]): number {
   const { duration } = useAudioStore.getState();
-  const { groupRepeatingSections } = useProjectStore.getState();
-  const outcomes = sections.map((section) => groupRepeatingSections(section.starts, section.length, { duration }));
+  const outcomes = sections.map((section) => {
+    let sharing: SharingOutcome = NOTHING_SHARED;
+    const grouping = { starts: section.starts, length: section.length, duration };
+    useProjectStore.getState().commit(groupRepeatingSections(grouping, (planned) => (sharing = planned)));
+    return sharing;
+  });
   noteGuideSignal("edit.group");
   showKeptOwnTimingToast(
     outcomes.flatMap((outcome) => outcome.keptOwnTiming),

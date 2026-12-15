@@ -1,6 +1,6 @@
-import type { LyricLine } from "@/domain/line/model";
-import { trackWords } from "@/domain/line/tracks";
-import { boundsOverlap } from "@/domain/word/overlap";
+import type { LyricLine } from "@braccato/insync/line";
+import { trackWords } from "@braccato/insync/line-track";
+import { boundsOverlap } from "@braccato/insync/word-overlap";
 
 // -- Functions ----------------------------------------------------------------
 

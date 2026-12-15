@@ -1,5 +1,5 @@
+import { formatTime } from "@braccato/insync/format-time";
 import type { SuggestedVideo, VideoLink } from "@/lib/unison/api-types";
-import { formatTime } from "@/utils/format-time";
 
 // -- Types ---------------------------------------------------------------------
 

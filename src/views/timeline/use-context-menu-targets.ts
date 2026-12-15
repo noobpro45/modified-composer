@@ -1,22 +1,25 @@
-import { useMemo } from "react";
 import {
   instanceStart,
   isInstanceFullyTimed,
   isSharedLine,
   sharedInstancesInLineOrder,
-} from "@/domain/group/shared-timing";
-import { templateSourceInstance } from "@/domain/group/template-source";
-import { instanceIndicesOf } from "@/domain/instance/enumerate";
-import { isLinked } from "@/domain/instance/predicates";
-import type { EffectiveLine } from "@/domain/line/effective-words";
-import { trackField, trackWords } from "@/domain/line/tracks";
-import { isWordSelected } from "@/domain/selection/identity";
-import { hasIntraGroupGap } from "@/domain/word/syllable-groups";
+} from "@braccato/insync/group-shared-timing";
+import { templateSourceInstance } from "@braccato/insync/group-template-source";
+import { instanceIndicesOf } from "@braccato/insync/instance-enumerate";
+import { isLinked } from "@braccato/insync/instance-predicates";
+import type { LyricLine } from "@braccato/insync/line";
+import { lineText } from "@braccato/insync/line-text";
+import { fieldWords, mainTrack, timedSyllables, trackField, trackWords } from "@braccato/insync/line-track";
+import { isAddressed } from "@braccato/insync/selection-identity";
+import { resolveAddress } from "@braccato/insync/selection-resolve";
+import { hasIntraGroupGap, isInSyllableGroup } from "@braccato/insync/word-syllable-groups";
+import { useMemo } from "react";
 import { isAutoAlignAvailable } from "@/stores/alignment";
 import { alignTargetsOf, countAlignableLines } from "@/stores/alignment-plan";
 import { useAudioStore } from "@/stores/audio";
 import { useProjectStore } from "@/stores/project";
 import { useSettingsStore } from "@/stores/settings";
+import { getSplitCharacter } from "@/utils/split-character";
 import {
   createGroupFromSelection,
   fillSelectionGaps,
@@ -25,7 +28,7 @@ import {
   selectionTouchesAnyGroup,
 } from "@/views/timeline/group-ops";
 import { computeSplitIntoWordsUpdates, splitTargetsForMenu } from "@/views/timeline/split-lines-into-words";
-import { timelineEffectiveLines } from "@/views/timeline/timeline-effective-lines";
+import { timelineDrawnLines } from "@/views/timeline/timeline-drawn-lines";
 import type { ContextMenuTarget } from "@/views/timeline/timeline-store";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
 import {
@@ -37,7 +40,7 @@ import {
 
 // -- Constants ----------------------------------------------------------------
 
-const NO_EFFECTIVE_LINES: EffectiveLine[] = [];
+const NO_LINES: LyricLine[] = [];
 
 // -- Selection ----------------------------------------------------------------
 
@@ -56,7 +59,7 @@ function useContextMenuTargets() {
   const selectedWords = useTimelineStore((s) => s.selectedWords);
   const rawLines = useProjectStore((s) => s.lines);
 
-  const lines = contextMenu ? timelineEffectiveLines(rawLines) : NO_EFFECTIVE_LINES;
+  const lines = contextMenu ? timelineDrawnLines(rawLines) : NO_LINES;
 
   const explicitToggle = useMemo(() => {
     if (!contextMenu || contextMenu.target.kind !== "word") return null;
@@ -73,8 +76,8 @@ function useContextMenuTargets() {
 
   const clickedSelectionCount = useMemo(() => {
     if (!contextMenu || contextMenu.target.kind !== "word") return null;
-    const { lineId, wordIndex, type } = contextMenu.target;
-    return isWordSelected(selectedWords, lineId, wordIndex, type) ? selectedWords.length : null;
+    const { lineId, type, syllableId } = contextMenu.target;
+    return isAddressed(selectedWords, lineId, type, syllableId) ? selectedWords.length : null;
   }, [contextMenu, selectedWords]);
 
   const gutterLineGroupInfo = useMemo(() => {
@@ -121,7 +124,7 @@ function useContextMenuTargets() {
       const template = instanceToTemplate(
         rawLines,
         group.id,
-        templateSourceInstance(rawLines, group, firstInstanceIdx),
+        templateSourceInstance(rawLines, group, firstInstanceIdx, getSplitCharacter()),
       );
       return template.length === selectedLineIds.size ? [{ group, template }] : [];
     });
@@ -136,19 +139,17 @@ function useContextMenuTargets() {
 
   const groupedWordInfo = useMemo(() => {
     if (!contextMenu || contextMenu.target.kind !== "word") return null;
-    const { lineId, wordIndex, type } = contextMenu.target;
-    const line = rawLines.find((l) => l.id === lineId);
-    if (!line) return null;
-    const field = trackField(type);
-    const word = trackWords(line, type)?.[wordIndex];
-    if (!word || word.syllableGroupId === undefined) return null;
-    return { lineId, field, wordIndex };
+    const resolved = resolveAddress(rawLines, contextMenu.target, getSplitCharacter());
+    if (!resolved) return null;
+    const { lineId, type, wordIndex } = resolved;
+    if (!isInSyllableGroup(trackWords(rawLines[resolved.lineIndex], type) ?? [], wordIndex)) return null;
+    return { lineId, field: trackField(type), wordIndex };
   }, [contextMenu, rawLines]);
 
   const snapNeededInfo = useMemo(() => {
     if (!groupedWordInfo) return null;
     const line = rawLines.find((l) => l.id === groupedWordInfo.lineId);
-    const words = line?.[groupedWordInfo.field];
+    const words = line && fieldWords(line, groupedWordInfo.field);
     if (!words) return null;
     return hasIntraGroupGap(words) ? groupedWordInfo : null;
   }, [groupedWordInfo, rawLines]);
@@ -158,7 +159,10 @@ function useContextMenuTargets() {
     const trackTarget = contextMenu.target;
     const targetLine = rawLines.find((l) => l.id === trackTarget.lineId);
     if (!targetLine) return null;
-    const canPlace = targetLine.text.trim() !== "" && !targetLine.words?.length && targetLine.begin === undefined;
+    const canPlace =
+      lineText(targetLine, getSplitCharacter()).trim() !== "" &&
+      !timedSyllables(mainTrack(targetLine)).length &&
+      mainTrack(targetLine).begin === undefined;
     return canPlace ? targetLine : null;
   }, [contextMenu, rawLines]);
 
@@ -172,7 +176,7 @@ function useContextMenuTargets() {
     const { instanceIdx } = line;
     if (instanceStart(rawLines, group.id, instanceIdx) !== null) return null;
     const hasTimedSibling = sharedInstancesInLineOrder(rawLines, group).some(
-      (other) => other !== instanceIdx && isInstanceFullyTimed(rawLines, group.id, other),
+      (other) => other !== instanceIdx && isInstanceFullyTimed(rawLines, group.id, other, getSplitCharacter()),
     );
     return hasTimedSibling ? { groupId: group.id, instanceIdx } : null;
   }, [contextMenu, rawLines]);

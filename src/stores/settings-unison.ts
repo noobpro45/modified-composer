@@ -5,6 +5,7 @@ interface UnisonSettings {
   unisonLibraryColumn: boolean;
   unisonLibraryNotices: boolean;
   unisonWantedShelf: boolean;
+  shareAlignmentTiming: boolean;
 }
 
 interface UnisonFeatures {
@@ -21,6 +22,7 @@ const UNISON_SETTING_DEFAULTS: UnisonSettings = {
   unisonLibraryColumn: true,
   unisonLibraryNotices: true,
   unisonWantedShelf: true,
+  shareAlignmentTiming: true,
 };
 
 // -- Functions -----------------------------------------------------------------

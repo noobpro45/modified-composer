@@ -2,6 +2,7 @@ import { SPECTRUM_CONTRAST } from "@/domain/spectrum/settings";
 import { useSettingsStore } from "@/stores/settings";
 import type { SettingId } from "@/stores/settings-catalog";
 import { SNAP_DISTANCE_RANGE_PX } from "@/stores/settings-snap";
+import { BACKGROUND_SEPARATOR_OPTIONS } from "@/ui/background-separator-options";
 import { BEAT_GRID_LINE_OPTIONS } from "@/ui/beat-grid-line-options";
 import { LAUNCH_SCREEN_OPTIONS, LIBRARY_SORT_OPTIONS } from "@/ui/projects/library-options";
 import type { SelectOption } from "@/ui/select";
@@ -18,6 +19,7 @@ import {
   BeatModelFilesSetting,
   VocalModelFilesSetting,
 } from "@/ui/settings/models/model-file-list";
+import { GpuSetting } from "@/ui/settings/models/gpu-setting";
 import { ResetAllSettingsSetting, ResetGuideSetting, UnmuteGuideHintsSetting } from "@/ui/settings/reset-settings";
 import type { SliderAction } from "@/ui/settings/setting-controls";
 import { ShortcutPresetGallery } from "@/ui/settings/shortcuts/shortcut-preset-gallery";
@@ -74,6 +76,7 @@ const SETTING_CONTROLS: Record<SettingId, SettingControl> = {
   unisonLibraryColumn: TOGGLE,
   unisonLibraryNotices: TOGGLE,
   unisonWantedShelf: TOGGLE,
+  shareAlignmentTiming: TOGGLE,
   showSyllableIndicators: TOGGLE,
   autoExtractBackgroundVocals: TOGGLE,
   mergeStandaloneBackgroundLines: TOGGLE,
@@ -107,6 +110,7 @@ const SETTING_CONTROLS: Record<SettingId, SettingControl> = {
       { value: "lowercase", label: "Lowercase" },
     ],
   },
+  backgroundSeparator: { kind: "select", options: [...BACKGROUND_SEPARATOR_OPTIONS] },
   musicBrainzLookup: {
     kind: "select",
     options: [
@@ -118,14 +122,6 @@ const SETTING_CONTROLS: Record<SettingId, SettingControl> = {
   resetGuide: { kind: "custom", Component: ResetGuideSetting },
   resetAllSettings: { kind: "custom", Component: ResetAllSettingsSetting },
   libraryView: { kind: "custom", Component: LibraryViewSetting },
-  linkedDivergenceAction: {
-    kind: "select",
-    options: [
-      { value: "ask", label: "Ask every time" },
-      { value: "apply", label: "Apply to all" },
-      { value: "detach", label: "Detach" },
-    ],
-  },
   librarySort: { kind: "select", options: LIBRARY_SORT_OPTIONS },
   launchScreen: { kind: "select", options: LAUNCH_SCREEN_OPTIONS },
   theme: { kind: "custom", Component: ThemeSettings },
@@ -135,6 +131,7 @@ const SETTING_CONTROLS: Record<SettingId, SettingControl> = {
   rememberVolume: TOGGLE,
   audioScrubPreview: TOGGLE,
   showLevelMeters: TOGGLE,
+  gpu: { kind: "custom", Component: GpuSetting },
   vocalModelFiles: { kind: "custom", Component: VocalModelFilesSetting },
   autoSeparateOnImport: TOGGLE,
   vocalModelVariant: { kind: "custom", Component: VocalModelSetting },

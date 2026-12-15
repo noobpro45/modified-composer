@@ -1,3 +1,5 @@
+import "@/test/word-id-equality";
+import "@/test/word-id-invariant";
 import { appQueryClient } from "@/lib/app-query-client";
 import { resetMusicBrainzQueue } from "@/lib/musicbrainz-client";
 import { forgetOpenProjectId } from "@/lib/open-project-session";

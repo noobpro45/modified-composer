@@ -1,6 +1,6 @@
-import { instanceBounds } from "@/domain/instance/bounds";
-import type { LineTemplate } from "@/domain/group/template";
-import type { LyricLine } from "@/domain/line/model";
+import type { LineTemplate } from "@braccato/insync/group-template";
+import { instanceBounds } from "@braccato/insync/instance-bounds";
+import type { LyricLine } from "@braccato/insync/line";
 import { applyInstanceTemplate, type InstanceApplyResult } from "@/views/timeline/apply-instance-template";
 import { lineIdsAreContiguous, selectionTouchesAnyGroup } from "@/views/timeline/group-ops";
 
@@ -61,5 +61,5 @@ function conformLinesToInstance({
 
 // -- Exports -------------------------------------------------------------------
 
-export { conformLinesToInstance };
 export type { ConformFailure };
+export { conformLinesToInstance };

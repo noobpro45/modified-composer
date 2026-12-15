@@ -1,10 +1,11 @@
-import type { LinkGroup } from "@/domain/group/template";
-import { instanceKey } from "@/domain/instance/key";
+import { updateGroup } from "@braccato/insync/commands/group-edits";
+import type { LinkGroup } from "@braccato/insync/group";
+import { instanceKey } from "@braccato/insync/instance-key";
+import { memo, useCallback, useState } from "react";
 import { useProjectStore } from "@/stores/project";
 import { focusAndSelectOnMount } from "@/utils/focus-and-select-on-mount";
 import { GroupBanner } from "@/views/timeline/group-banner";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
-import { memo, useCallback, useState } from "react";
 
 const RenameInput: React.FC<{
   initialValue: string;
@@ -109,7 +110,7 @@ const GroupHeaderRowComponent: React.FC<GroupHeaderRowProps> = ({
     (nextValue: string) => {
       const trimmed = nextValue.trim();
       if (trimmed.length > 0 && trimmed !== group.label) {
-        useProjectStore.getState().updateGroup(group.id, { label: trimmed });
+        useProjectStore.getState().commit(updateGroup(group.id, { label: trimmed }));
       }
       setRenamingGroupId(null);
     },
@@ -178,4 +179,4 @@ const GroupHeaderRow = memo(GroupHeaderRowComponent);
 
 // -- Exports -------------------------------------------------------------------
 
-export { GroupHeaderRow, GROUP_HEADER_HEIGHT };
+export { GROUP_HEADER_HEIGHT, GroupHeaderRow };

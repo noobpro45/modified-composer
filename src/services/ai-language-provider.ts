@@ -1,6 +1,6 @@
-import { wholeLineSegments } from "@/domain/language/manual-segments";
-import type { TransliterationSegment } from "@/domain/language/model";
-import { containsNonLatin } from "@/domain/language/script-detection";
+import type { TransliterationSegment } from "@braccato/insync/language";
+import { wholeLineSegments } from "@braccato/insync/language-manual-segments";
+import { containsNonLatin } from "@braccato/insync/language-script-detection";
 import { type AiClientConfig, type RawAiLine, requestAiJson } from "@/services/ai-language-client";
 import type {
   LanguageLineInput,

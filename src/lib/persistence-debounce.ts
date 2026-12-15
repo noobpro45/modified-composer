@@ -1,6 +1,7 @@
+import { closePlayedRange } from "@/audio/playback-ranges";
 import { bindSaveTarget } from "@/lib/open-project-session";
 import { type ProjectSaveInput, saveProjectTo } from "@/lib/persistence";
-import { currentSaveInput, openProjectView } from "@/lib/project-snapshot";
+import { buildSaveInput, currentSaveInput, openProjectView } from "@/lib/project-snapshot";
 import { awaitInFlightSaves, setSavePending, trackSave } from "@/lib/save-status";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -19,6 +20,7 @@ interface PendingSave {
 
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 let pendingSave: PendingSave | null = null;
+let saveHolds = 0;
 
 // -- Helpers ------------------------------------------------------------------
 
@@ -28,7 +30,16 @@ function clearSaveTimer(): void {
   saveTimeout = null;
 }
 
+function scheduleSave(): void {
+  clearSaveTimer();
+  saveTimeout = setTimeout(() => {
+    saveTimeout = null;
+    takePendingSave().catch((err: unknown) => console.error(LOG_PREFIX, "Auto-save failed:", err));
+  }, useSettingsStore.getState().autoSaveDelay);
+}
+
 function takePendingSave(): Promise<void> {
+  if (saveHolds > 0) return Promise.resolve();
   const pending = pendingSave;
   pendingSave = null;
   if (!pending) {
@@ -45,11 +56,19 @@ function takePendingSave(): Promise<void> {
 function debouncedSave(input: ProjectSaveInput): void {
   pendingSave = { target: bindSaveTarget(), input };
   setSavePending(true);
-  clearSaveTimer();
-  saveTimeout = setTimeout(() => {
-    saveTimeout = null;
-    takePendingSave().catch((err: unknown) => console.error(LOG_PREFIX, "Auto-save failed:", err));
-  }, useSettingsStore.getState().autoSaveDelay);
+  scheduleSave();
+}
+
+// Held saves stay queued and unwritten; the last release schedules what is still queued.
+function holdSaves(): () => void {
+  saveHolds++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    saveHolds--;
+    if (saveHolds === 0 && pendingSave) scheduleSave();
+  };
 }
 
 function cancelPendingSave(): void {
@@ -67,6 +86,19 @@ function flushPendingSaveQuietly(): void {
   flushPendingSave().catch((err: unknown) => console.error(LOG_PREFIX, "Flush save failed:", err));
 }
 
+function queueListeningSave(): void {
+  if (!closePlayedRange()) return;
+  const input = buildSaveInput();
+  if (input && (Object.keys(input.alignedTimings).length || Object.keys(input.agentTimings).length))
+    debouncedSave(input);
+}
+
+// Playback may still be running, so the queued snapshot can predate the last lines heard.
+function flushBeforeLeaving(): void {
+  queueListeningSave();
+  flushPendingSaveQuietly();
+}
+
 function saveOpenProjectNow(): Promise<void> {
   debouncedSave(currentSaveInput());
   return flushPendingSave();
@@ -78,4 +110,14 @@ function saveNow(): Promise<void> {
 
 // -- Exports ------------------------------------------------------------------
 
-export { debouncedSave, cancelPendingSave, flushPendingSave, flushPendingSaveQuietly, saveNow, saveOpenProjectNow };
+export {
+  cancelPendingSave,
+  debouncedSave,
+  flushBeforeLeaving,
+  flushPendingSave,
+  flushPendingSaveQuietly,
+  holdSaves,
+  queueListeningSave,
+  saveNow,
+  saveOpenProjectNow,
+};

@@ -1,5 +1,5 @@
-import { dedupeIgnoringCase } from "@/domain/agent/performer-agents";
-import type { ProjectMetadata } from "@/domain/project/metadata";
+import { dedupeIgnoringCase } from "@braccato/insync/agent-performer-agents";
+import type { ProjectMetadata } from "@braccato/insync/metadata";
 
 // -- Constants ----------------------------------------------------------------
 

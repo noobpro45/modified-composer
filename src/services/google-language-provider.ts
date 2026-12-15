@@ -1,7 +1,7 @@
-import type { TransliterationSegment } from "@/domain/language/model";
-import { wholeLineSegments } from "@/domain/language/manual-segments";
-import { containsNonLatin, detectNonLatinLanguage } from "@/domain/language/script-detection";
-import { DASHES, normalizeTransliterationForEditing } from "@/domain/language/transliteration-format";
+import type { TransliterationSegment } from "@braccato/insync/language";
+import { wholeLineSegments } from "@braccato/insync/language-manual-segments";
+import { containsNonLatin, detectNonLatinLanguage } from "@braccato/insync/language-script-detection";
+import { DASHES, normalizeTransliterationForEditing } from "@braccato/insync/language-transliteration-format";
 import { fetchGoogleJson } from "@/services/google-language-fetch";
 import {
   parseGoogleTranslationResponse,

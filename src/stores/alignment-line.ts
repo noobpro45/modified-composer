@@ -1,4 +1,6 @@
-import type { AlignmentSegment, Aligner, SegmentAlignment } from "@/audio/alignment/types";
+import { lineText } from "@braccato/insync/line-text";
+import type { WordTiming } from "@braccato/insync/word-timing";
+import type { Aligner, AlignmentSegment, SegmentAlignment } from "@/audio/alignment/types";
 import { type AnchorChain, type AnchorWord, anchorWindow, keepsAnchored, lastWord } from "@/domain/alignment/anchor";
 import { hasCjk } from "@/domain/alignment/cjk";
 import type { LineReading } from "@/domain/alignment/language";
@@ -11,14 +13,14 @@ import {
   searchWindow,
 } from "@/domain/alignment/window";
 import {
-  type WordInterval,
   closeShortGaps,
   retimeWords,
   sanitizeIntervals,
   timingsFromParts,
+  type WordInterval,
 } from "@/domain/alignment/words";
-import type { WordTiming } from "@/domain/word/timing";
-import { type PlannedLine, guideTaps, hasTappedEnd, plainWindow, segmentIn } from "@/stores/alignment-plan";
+import { guideTaps, hasTappedEnd, type PlannedLine, plainWindow, segmentIn } from "@/stores/alignment-plan";
+import { getSplitCharacter } from "@/utils/split-character";
 
 // One planned line through the aligner, as hubertfa-posttrain's step 1
 // validated it (STEP1.md): anchored on the previous line's last word when it
@@ -62,7 +64,12 @@ function isAbortError(err: unknown): boolean {
 }
 
 function canAnchor(plan: PlannedLine, word: AnchorWord | null | undefined): word is AnchorWord {
-  return !!word && !hasCjk(plan.line.text) && !hasCjk(word.parts.join("")) && sungTransliteration(plan.line) === null;
+  return (
+    !!word &&
+    !hasCjk(lineText(plan.line, getSplitCharacter())) &&
+    !hasCjk(word.parts.join("")) &&
+    sungTransliteration(plan.line) === null
+  );
 }
 
 function finish(

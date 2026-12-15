@@ -1,6 +1,8 @@
-import type { LyricLine } from "@/domain/line/model";
-import type { WordTiming } from "@/domain/word/timing";
-import { parseTtmlTimestamp } from "@/utils/lyrics-parsers/ttml-helpers";
+import type { LyricLine } from "@braccato/insync/line";
+import { mainTrack, timedSyllables } from "@braccato/insync/line-track";
+import { withRoleWords } from "@braccato/insync/line-track-writes";
+import { parseTtmlTimestamp } from "@braccato/insync/ttml/timestamp";
+import type { WordTiming } from "@braccato/insync/word-timing";
 
 // -- Types --------------------------------------------------------------------
 
@@ -47,8 +49,9 @@ function settleTrack(words: readonly WordTiming[], residue: number): WordTiming[
 
 function withExportTiming(lines: readonly LyricLine[], untouchedIds: ReadonlySet<string>): LyricLine[] {
   return lines.map((line) => {
-    if (!untouchedIds.has(line.id) || !line.words?.length) return line;
-    return { ...line, words: settleTrack(line.words, line.words.length % RESIDUE) };
+    const words = timedSyllables(mainTrack(line));
+    if (!untouchedIds.has(line.id) || !words.length) return line;
+    return withRoleWords(line, "main", settleTrack(words, words.length % RESIDUE));
   });
 }
 

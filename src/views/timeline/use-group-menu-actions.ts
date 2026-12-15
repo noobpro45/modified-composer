@@ -1,18 +1,19 @@
-import { withNewInstance } from "@/domain/group/own-timing";
-import { instanceCount } from "@/domain/instance/enumerate";
+import { addGroupWithLines, updateGroup } from "@braccato/insync/commands/group-edits";
+import { conformToInstance } from "@braccato/insync/commands/instance-rows";
+import { instanceCount } from "@braccato/insync/instance-enumerate";
+import { pluralize } from "@braccato/insync/pluralize";
+import { useCallback } from "react";
+import { toast } from "sonner";
 import { noteGuideSignal } from "@/lib/guide-signals";
 import { livePlaybackTime } from "@/stores/audio";
 import { useConfirm } from "@/stores/confirm-store";
 import { useProjectStore } from "@/stores/project";
 import { showGroupActionToast, showGroupedToast } from "@/utils/group-toast";
-import { pluralize } from "@/utils/pluralize";
 import { type ConformFailure, conformLinesToInstance } from "@/views/timeline/conform-lines-to-instance";
 import { deleteGroupWithConfirm } from "@/views/timeline/delete-group-with-confirm";
 import { scrollToInstanceHeader } from "@/views/timeline/scroll-helpers";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
 import type { ContextMenuTargets } from "@/views/timeline/use-context-menu-targets";
-import { useCallback } from "react";
-import { toast } from "sonner";
 
 // -- Constants ----------------------------------------------------------------
 
@@ -44,7 +45,7 @@ function useGroupMenuActions(targets: ContextMenuTargets, clearContextMenu: () =
   const handleCreateGroupFromSelection = useCallback(() => {
     if (!groupableSelection) return;
     const projectState = useProjectStore.getState();
-    projectState.addGroupWithLines(groupableSelection.result.group, groupableSelection.result.updatedLines);
+    projectState.commit(addGroupWithLines(groupableSelection.result.group, groupableSelection.result.updatedLines));
     noteGuideSignal("edit.group");
     showGroupedToast(groupableSelection.result.group, groupableSelection.count, groupableSelection.addedFromGaps);
     clearContextMenu();
@@ -85,10 +86,7 @@ function useGroupMenuActions(targets: ContextMenuTargets, clearContextMenu: () =
         toast.error(result.reason ? CONFORM_FAILURE_MESSAGE[result.reason] : "Could not conform those lines");
         return;
       }
-      projectState.setLinesWithHistory(
-        result.updatedLines,
-        withNewInstance(projectState.groups, groupId, result.instanceIdx),
-      );
+      projectState.commit(conformToInstance(groupId, result.instanceIdx, result.updatedLines));
       showGroupActionToast(`Conformed ${pluralize(count, "line")} to "${option.group.label}"`);
     },
     [conformableSelection, confirm, clearContextMenu],
@@ -115,7 +113,7 @@ function useGroupMenuActions(targets: ContextMenuTargets, clearContextMenu: () =
   const handleRecolorGroup = useCallback(
     (color: string) => {
       if (!contextMenu || contextMenu.target.kind !== "group-banner") return;
-      useProjectStore.getState().updateGroup(contextMenu.target.groupId, { color });
+      useProjectStore.getState().commit(updateGroup(contextMenu.target.groupId, { color }));
       clearContextMenu();
     },
     [contextMenu, clearContextMenu],

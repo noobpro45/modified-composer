@@ -1,5 +1,8 @@
-import { getLanguageAlignmentErrorItems } from "@/domain/language/alignment-errors";
-import { getLanguageReviewItems } from "@/domain/language/review";
+import { getLanguageAlignmentErrorItems } from "@braccato/insync/language-alignment-errors";
+import { getLanguageReviewItems } from "@braccato/insync/language-review";
+import { IconAlertCircle, IconAlertTriangle } from "@tabler/icons-react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { useId } from "react";
 import { PROJECT_TABS, type ProjectTab, TAB_LABELS } from "@/domain/project/tab";
 import { noteGuideSignal } from "@/lib/guide-signals";
 import { useProjectStore } from "@/stores/project";
@@ -10,12 +13,10 @@ import { StatusChip } from "@/ui/status-chip";
 import { TabStrip } from "@/ui/tab-strip";
 import { inlineIconReducedVariants, inlineIconTransition, inlineIconVariants } from "@/utils/animationVariants";
 import { cn } from "@/utils/cn";
+import { getSplitCharacter } from "@/utils/split-character";
 import { useEffectiveFocus } from "@/views/timeline/effective-focus";
 import { rangePlaybackIndicator } from "@/views/timeline/selection-playback-icon";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
-import { IconAlertCircle, IconAlertTriangle } from "@tabler/icons-react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import { useId } from "react";
 
 const TAB_SHORTCUTS: Record<ProjectTab, string> = {
   import: "global.goToImport",
@@ -59,8 +60,8 @@ const TabBar: React.FC = () => {
   const showHints = useSettingsStore((s) => s.showShortcutHints);
   useShortcutBindingsStore((s) => s.overrides);
   useShortcutBindingsStore((s) => s.preset);
-  const languageReviewCount = getLanguageReviewItems(lines).length;
-  const languageErrorCount = getLanguageAlignmentErrorItems(lines).length;
+  const languageReviewCount = getLanguageReviewItems(lines, getSplitCharacter()).length;
+  const languageErrorCount = getLanguageAlignmentErrorItems(lines, getSplitCharacter()).length;
   const selectionPlayback = useTimelineStore((s) => s.selectionPlayback);
   const loopOpenGroup = useSettingsStore((s) => s.loopOpenGroup);
   const groupOpen = useEffectiveFocus() !== null;

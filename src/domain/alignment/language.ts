@@ -1,7 +1,9 @@
+import { detectNonLatinLanguage, hasLatinLetter } from "@braccato/insync/language-script-detection";
+import type { LyricLine } from "@braccato/insync/line";
+import { backgroundText, lineText } from "@braccato/insync/line-text";
+import { languageName } from "@braccato/insync/project-language";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
 import { hasKana } from "@/domain/alignment/cjk";
-import { detectNonLatinLanguage, hasLatinLetter } from "@/domain/language/script-detection";
-import type { LyricLine } from "@/domain/line/model";
-import { languageName } from "@/domain/project/language";
 
 // -- Types --------------------------------------------------------------------
 
@@ -10,9 +12,6 @@ type HanReading = "zh" | "ja";
 
 /** A language whose own spelling rules read the Latin-script words of a song set to it. Malay reads as Indonesian. */
 type LatinReader = "es" | "pt" | "fr" | "de" | "it" | "tr" | "id";
-
-/** What a line has sung: its lyrics and its background vocals. */
-type SungText = Pick<LyricLine, "text" | "backgroundText">;
 
 /** How a song's scripts are read for alignment. */
 interface LineReading {
@@ -61,31 +60,34 @@ function isAlignableLanguage(code: string): boolean {
 // Han characters are kanji in a Japanese project, or when any line has kana
 // (an all-kanji line in a Japanese song would otherwise read as Mandarin),
 // background vocals included.
-function hanReadingFor(language: string | undefined, lines: readonly SungText[]): HanReading {
+function hanReadingFor(language: string | undefined, lines: readonly LyricLine[]): HanReading {
   const base = baseLanguage(language);
   if (base === "ja" || base === "zh") return base;
-  return lines.some((line) => hasKana(line.text) || hasKana(line.backgroundText ?? "")) ? "ja" : "zh";
+  const splitChar = DEFAULT_SPLIT_CHARACTER;
+  return lines.some((line) => hasKana(lineText(line, splitChar)) || hasKana(backgroundText(line, splitChar) ?? ""))
+    ? "ja"
+    : "zh";
 }
 
 // Only the project language picks a Latin reader: a song with none set, or set to a
 // language in another script, reads its Latin-script words as English.
-function lineReadingFor(language: string | undefined, lines: readonly SungText[]): LineReading {
+function lineReadingFor(language: string | undefined, lines: readonly LyricLine[]): LineReading {
   const base = baseLanguage(language);
   return { hanReading: hanReadingFor(language, lines), latinReader: base ? (LATIN_READERS[base] ?? null) : null };
 }
 
 // The project language when set, else a guess from the lyrics' script. Kana
 // anywhere wins over Han, as in `hanReadingFor`.
-function songLanguage(language: string | undefined, lines: readonly Pick<LyricLine, "text">[]): string | null {
+function songLanguage(language: string | undefined, lines: readonly LyricLine[]): string | null {
   const base = baseLanguage(language);
   if (base) return base;
-  const text = lines.map((line) => line.text).join("\n");
+  const text = lines.map((value) => lineText(value, DEFAULT_SPLIT_CHARACTER)).join("\n");
   return detectNonLatinLanguage(text) ?? (hasLatinLetter(text) ? "en" : null);
 }
 
 // Preserves script/region subtags (e.g. `zh-Hant`, `zh-Hans`) when set on the project
 // so CSS `:lang(...)` selectors choose the right CJK glyph variant and weight.
-function contentLanguageTag(language: string | undefined, lines: readonly Pick<LyricLine, "text">[]): string | null {
+function contentLanguageTag(language: string | undefined, lines: readonly LyricLine[]): string | null {
   const trimmed = language?.trim();
   if (trimmed && trimmed !== "auto" && trimmed !== "und") return trimmed;
   return songLanguage(language, lines);
@@ -120,6 +122,7 @@ function coverageSummary(languages: readonly string[], song: string | null): str
 
 // -- Exports ------------------------------------------------------------------
 
+export type { HanReading, LatinReader, LineReading };
 export {
   baseLanguage,
   contentLanguageTag,
@@ -131,4 +134,3 @@ export {
   lineReadingFor,
   songLanguage,
 };
-export type { HanReading, LatinReader, LineReading };

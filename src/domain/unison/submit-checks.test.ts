@@ -1,3 +1,5 @@
+import { backgroundTrack } from "@braccato/insync/line-track";
+import { withBackgroundTrack, withTrackSpan } from "@braccato/insync/line-track-writes";
 import { describe, expect, it } from "vitest";
 import { type SubmitCheckInput, submitChecks } from "@/domain/unison/submit-checks";
 import { createLine } from "@/test/factories";
@@ -34,7 +36,7 @@ function readyInput(overrides: Partial<SubmitCheckInput> = {}): SubmitCheckInput
     title: "Bohemian Rhapsody",
     artists: ["Queen"],
     lines: SYNCED_LINES,
-    alignmentTier: "reviewed",
+    alignmentReady: true,
     content: CLEAN_TTML,
     contentIsEdited: false,
     isrc: "GBUM71029604",
@@ -97,14 +99,14 @@ describe("submitChecks", () => {
   });
 
   describe("auto-align review", () => {
-    it("blocks untouched auto-align output", () => {
-      const result = submitChecks(readyInput({ alignmentTier: "untouched" }));
+    it("blocks incomplete timing review", () => {
+      const result = submitChecks(readyInput({ alignmentReady: false }));
       expect(result.checks.find((check) => check.id === "alignment")?.status).toBe("fail");
       expect(result.canSubmit).toBe(false);
     });
 
-    it("does not block mostly untouched output", () => {
-      const result = submitChecks(readyInput({ alignmentTier: "mostly-untouched" }));
+    it("allows a completed review", () => {
+      const result = submitChecks(readyInput({ alignmentReady: true }));
       expect(result.checks.find((check) => check.id === "alignment")?.status).toBe("pass");
       expect(result.canSubmit).toBe(true);
     });
@@ -141,6 +143,14 @@ describe("submitChecks", () => {
       });
     });
 
+    it("regression: a line-synced background with no length is listed", () => {
+      const synced = createLine({ text: "Low tide", begin: 1, end: 2, backgroundText: "ooh yeah" });
+      const line = withBackgroundTrack(synced, withTrackSpan(backgroundTrack(synced)!, 1.5, 1.5));
+      expect(checkOf(readyInput({ lines: [line], content: ZERO_LENGTH_TTML }), "ttml")).toMatchObject({
+        fix: { kind: "lines", issues: [{ lineId: line.id, track: "background", count: 1 }] },
+      });
+    });
+
     it("regression: a word that rounds to no length in the file is listed", () => {
       const line = createLine({ text: "ka mu", words: [word("ka ", 1.0001, 1.0004), word("mu", 1.1, 2)] });
       expect(checkOf(readyInput({ lines: [line], content: ZERO_LENGTH_TTML }), "ttml")).toMatchObject({
@@ -164,8 +174,8 @@ describe("submitChecks", () => {
       expect(result.canSubmit).toBe(true);
     });
 
-    it("still blocks untouched auto-align output", () => {
-      expect(submitChecks(readyInput({ mode: "update", alignmentTier: "untouched" })).canSubmit).toBe(false);
+    it("still blocks incomplete timing review", () => {
+      expect(submitChecks(readyInput({ mode: "update", alignmentReady: false })).canSubmit).toBe(false);
     });
   });
 
@@ -175,7 +185,7 @@ describe("submitChecks", () => {
         videoId: undefined,
         title: "",
         lines: [...SYNCED_LINES, createLine({ text: "aku sayang" })],
-        alignmentTier: "untouched",
+        alignmentReady: false,
         content: PRETTY_TTML,
         isrc: "not-an-isrc",
         language: "xx_yy",
@@ -191,8 +201,8 @@ describe("submitChecks", () => {
         readyInput({ videoId: undefined }),
         readyInput({ title: "" }),
         readyInput({ lines: [createLine({ text: "aku sayang" })] }),
-        readyInput({ alignmentTier: "untouched" }),
-        readyInput({ alignmentTier: "mostly-untouched", isrc: undefined }),
+        readyInput({ alignmentReady: false }),
+        readyInput({ alignmentReady: true, isrc: undefined }),
         readyInput({ content: PRETTY_TTML, contentIsEdited: true }),
         readyInput({ isrc: undefined }),
       ];

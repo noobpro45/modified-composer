@@ -1,16 +1,4 @@
-import type { LyricsSearchResult } from "@/domain/lyrics-search/result";
-import { useLyricsSearch } from "@/hooks/useLyricsSearch";
-import { openProjectIdSnapshot } from "@/lib/open-project-session";
-import type { SearchInputs } from "@/stores/import-modal-store";
-import { Button } from "@/ui/button";
-import { normalizeIsrc } from "@/utils/isrc";
-import type { LyricsSearchQuery } from "@/utils/lyrics-search/types";
-import { pluralize } from "@/utils/pluralize";
-import { formatDuration, parseDurationInput } from "@/views/lyrics-import-modal/duration-input-utils";
-import { IsrcLookupButton } from "@/views/lyrics-import-modal/isrc-lookup-button";
-import { SearchField } from "@/views/lyrics-import-modal/search-field";
-import { EMPTY_SEARCH_INPUTS, initialSearchInputs, saveSearchDraft } from "@/views/lyrics-import-modal/search-inputs";
-import { SearchResults } from "@/views/lyrics-import-modal/search-results";
+import { pluralize } from "@braccato/insync/pluralize";
 import {
   IconAlbum,
   IconBarcode,
@@ -22,6 +10,18 @@ import {
   IconUser,
 } from "@tabler/icons-react";
 import { useCallback, useMemo, useRef, useState } from "react";
+import type { LyricsSearchResult } from "@/domain/lyrics-search/result";
+import { useLyricsSearch } from "@/hooks/useLyricsSearch";
+import { openProjectIdSnapshot } from "@/lib/open-project-session";
+import type { SearchInputs } from "@/stores/import-modal-store";
+import { Button } from "@/ui/button";
+import { normalizeIsrc } from "@/utils/isrc";
+import type { LyricsSearchQuery } from "@/utils/lyrics-search/types";
+import { formatDuration, parseDurationInput } from "@/views/lyrics-import-modal/duration-input-utils";
+import { IsrcLookupButton } from "@/views/lyrics-import-modal/isrc-lookup-button";
+import { SearchField } from "@/views/lyrics-import-modal/search-field";
+import { EMPTY_SEARCH_INPUTS, initialSearchInputs, saveSearchDraft } from "@/views/lyrics-import-modal/search-inputs";
+import { SearchResults } from "@/views/lyrics-import-modal/search-results";
 
 // -- Types --------------------------------------------------------------------
 

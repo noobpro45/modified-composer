@@ -1,11 +1,16 @@
-import { DEFAULT_AGENTS } from "@/domain/agent/colors";
-import { wholeLineSegments } from "@/domain/language/manual-segments";
-import type { Agent } from "@/domain/agent/model";
-import type { LinkGroup } from "@/domain/group/template";
-import { alignTrackToLine } from "@/domain/language/align";
-import { type LyricLine, reconcileLine } from "@/domain/line/model";
-import type { ProjectMetadata } from "@/domain/project/metadata";
+import type { Agent } from "@braccato/insync/agent";
+import { DEFAULT_AGENTS } from "@braccato/insync/agent-colors";
+import type { LinkGroup } from "@braccato/insync/group";
+import type { LineLanguage } from "@braccato/insync/language";
+import { alignTrackToLine } from "@braccato/insync/language-align";
+import { wholeLineSegments } from "@braccato/insync/language-manual-segments";
+import type { LyricLine } from "@braccato/insync/line";
+import { fieldsOfLine } from "@braccato/insync/line-from-fields";
+import { lineText } from "@braccato/insync/line-text";
+import type { ProjectMetadata } from "@braccato/insync/metadata";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
 import { createGroup, createLine } from "@/test/factories";
+import { legacyLine } from "@/test/legacy-languages";
 
 // -- Types --------------------------------------------------------------------
 
@@ -20,14 +25,13 @@ interface EditedTtmlProject {
 // -- Helpers ------------------------------------------------------------------
 
 function withTransliteration(line: LyricLine, text: string): LyricLine {
-  const track = {
+  const track: LineLanguage = {
     language: "ja-Latn",
-    text,
-    origin: "manual" as const,
+    main: { text, segments: wholeLineSegments(lineText(line, DEFAULT_SPLIT_CHARACTER), text) },
+    origin: "manual",
     sourceFingerprint: `fp-${line.id}`,
-    segments: wholeLineSegments(line.text, text),
   };
-  return reconcileLine({ ...line, ...alignTrackToLine(line, track) });
+  return { ...line, ...alignTrackToLine(line, track, DEFAULT_SPLIT_CHARACTER) };
 }
 
 // -- Fixtures -----------------------------------------------------------------
@@ -37,19 +41,22 @@ function chorusSong(): EditedTtmlProject {
     name: "a chorus song with groups, singers, syllables and translations",
     lines: [
       createLine({ id: "lead-blank", text: "" }),
-      {
-        ...createLine({ id: "intro", text: "Hel|lo there", begin: 1, end: 2.5, agentId: "v1" }),
+      legacyLine({
+        ...fieldsOfLine(
+          createLine({ id: "intro", text: "Hel|lo there", begin: 1, end: 2.5, agentId: "v1" }),
+          DEFAULT_SPLIT_CHARACTER,
+        ),
         translations: {
           es: { language: "es", text: "Hola a todos", origin: "manual", sourceFingerprint: "fp-intro" },
           fr: { language: "fr", text: "", origin: "manual", sourceFingerprint: "fp-intro" },
         },
-      },
+      }),
       createLine({
         id: "verse",
         text: "Don't stop|ping",
         agentId: "v2",
         words: [
-          { text: "Don't ", begin: 2.5, end: 3, explicit: true },
+          { text: "Don't", sep: " ", begin: 2.5, end: 3, explicit: true },
           { text: "stop", begin: 3, end: 3.4, syllableGroupId: "s1" },
           { text: "ping", begin: 3.4, end: 4.0004, syllableGroupId: "s1" },
         ],
@@ -57,18 +64,21 @@ function chorusSong(): EditedTtmlProject {
         backgroundTextSource: "manual",
         backgroundWords: [{ text: "yeah", begin: 3.2, end: 3.9 }],
       }),
-      {
-        ...createLine({
-          id: "chorus-1",
-          text: "La la|la",
-          begin: 4,
-          end: 5,
-          groupId: "g1",
-          instanceIdx: 0,
-          templateLineIdx: 0,
-        }),
+      legacyLine({
+        ...fieldsOfLine(
+          createLine({
+            id: "chorus-1",
+            text: "La la|la",
+            begin: 4,
+            end: 5,
+            groupId: "g1",
+            instanceIdx: 0,
+            templateLineIdx: 0,
+          }),
+          DEFAULT_SPLIT_CHARACTER,
+        ),
         translations: {},
-      },
+      }),
       createLine({ id: "split-only", text: "|" }),
       createLine({
         id: "bridge",
@@ -92,7 +102,7 @@ function chorusSong(): EditedTtmlProject {
         id: "outro",
         text: "End now",
         words: [
-          { text: "End ", begin: 8, end: 8.5 },
+          { text: "End", sep: " ", begin: 8, end: 8.5 },
           { text: "now", begin: 8.5, end: 9 },
         ],
       }),
@@ -120,12 +130,15 @@ function transliteratedSong(): EditedTtmlProject {
   return {
     name: "a transliterated song with repeated lines and mixed sync",
     lines: [
-      {
-        ...withTransliteration(createLine({ id: "greeting", text: "こんにちは", begin: 1, end: 2 }), "konnichiwa"),
+      legacyLine({
+        ...fieldsOfLine(
+          withTransliteration(createLine({ id: "greeting", text: "こんにちは", begin: 1, end: 2 }), "konnichiwa"),
+          DEFAULT_SPLIT_CHARACTER,
+        ),
         translations: {
           en: { language: "en", text: "Hello", origin: "google", sourceFingerprint: "fp-greeting", stale: true },
         },
-      },
+      }),
       withTransliteration(
         createLine({
           id: "farewell",
@@ -161,5 +174,5 @@ const EDITED_TTML_PROJECTS: readonly (() => EditedTtmlProject)[] = [chorusSong, 
 
 // -- Exports ------------------------------------------------------------------
 
-export { EDITED_TTML_PROJECTS };
 export type { EditedTtmlProject };
+export { EDITED_TTML_PROJECTS };

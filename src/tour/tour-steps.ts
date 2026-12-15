@@ -1,13 +1,14 @@
-import { isLineTimed } from "@/domain/line/sync-progress";
+import { isLineTimed } from "@braccato/insync/line-sync-progress";
+import { escapeXmlText } from "@braccato/insync/xml-node";
+import type { DriveStep } from "driver.js";
 import { useAudioStore } from "@/stores/audio";
 import { useProjectStore } from "@/stores/project";
-import { importLyricsButtonStep, importLyricsDialogStep } from "@/tour/import-lyrics-steps";
-import { TAB_PANEL_RENDER_WAIT_MS, elementOnTab } from "@/tour/tab-panel-step";
 import { getEffectiveKeysArray } from "@/stores/shortcut-bindings";
+import { importLyricsButtonStep, importLyricsDialogStep } from "@/tour/import-lyrics-steps";
+import { elementOnTab, TAB_PANEL_RENDER_WAIT_MS } from "@/tour/tab-panel-step";
 import { formatShortcut } from "@/utils/format-key";
 import { MOD_KEY } from "@/utils/platform";
-import { escapeXml } from "@/utils/ttml-markup";
-import type { DriveStep } from "driver.js";
+import { getSplitCharacter } from "@/utils/split-character";
 
 // -- Types --------------------------------------------------------------------
 
@@ -51,12 +52,13 @@ const YOUTUBE_EMBED_HTML = `<div class="composer-tour-video-embed"><iframe src="
 
 const gateAudioLoaded = () => useAudioStore.getState().source !== null;
 const gateLyricsExist = () => useProjectStore.getState().lines.length > 0;
-const gateFirstLineSynced = () => useProjectStore.getState().lines.some(isLineTimed);
+const gateFirstLineSynced = () =>
+  useProjectStore.getState().lines.some((value) => isLineTimed(value, getSplitCharacter()));
 
 // -- Tour Steps ---------------------------------------------------------------
 
 // Steps are built when the tour starts, so they name the keys the user has right now.
-const keysOf = (id: string) => escapeXml(formatShortcut(getEffectiveKeysArray(id)));
+const keysOf = (id: string) => escapeXmlText(formatShortcut(getEffectiveKeysArray(id)));
 
 function createTourSteps(onOpenBestPractices: () => void): DriveStep[] {
   const stepsById: Record<TourStepId, DriveStep> = {
@@ -228,5 +230,5 @@ const TOUR_GATED_STEPS: GatedStep[] = TOUR_GATES.map((gate) => ({
 
 // -- Exports ------------------------------------------------------------------
 
-export { BEST_PRACTICES_STEP_TITLE, createTourSteps, TOUR_GATED_STEPS, TOUR_STEP_IDS };
 export type { GatedStep };
+export { BEST_PRACTICES_STEP_TITLE, createTourSteps, TOUR_GATED_STEPS, TOUR_STEP_IDS };

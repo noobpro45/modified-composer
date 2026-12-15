@@ -1,6 +1,9 @@
-import { agentDisplayName } from "@/domain/agent/display-name";
-import { getAgentColor } from "@/domain/agent/colors";
-import { nextAgentId } from "@/domain/agent/next-agent-id";
+import { getAgentColor } from "@braccato/insync/agent-colors";
+import { agentDisplayName } from "@braccato/insync/agent-display-name";
+import { nextAgentId } from "@braccato/insync/agent-next-agent-id";
+import { assignSinger } from "@braccato/insync/commands/singer";
+import { IconCheck, IconPlus } from "@tabler/icons-react";
+import { useCallback, useState } from "react";
 import { noteGuideSignal } from "@/lib/guide-signals";
 import { useProjectStore } from "@/stores/project";
 import { IconButton } from "@/ui/icon-button";
@@ -10,8 +13,6 @@ import { Scroll } from "@/ui/scroll";
 import { SingerTag } from "@/ui/singer-tag";
 import { cn } from "@/utils/cn";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
-import { IconCheck, IconPlus } from "@tabler/icons-react";
-import { useCallback, useState } from "react";
 
 // -- Types --------------------------------------------------------------------
 
@@ -27,18 +28,17 @@ interface GutterAgentPickerProps {
 const GutterAgentPicker: React.FC<GutterAgentPickerProps> = ({ lineId, lineIndex, agentId, numberHeight }) => {
   const agents = useProjectStore((s) => s.agents);
   const addAgent = useProjectStore((s) => s.addAgent);
-  const updateLineWithHistory = useProjectStore((s) => s.updateLineWithHistory);
   const [newAgentName, setNewAgentName] = useState("");
 
   const handleAssign = useCallback(
     (newAgentId: string, close: () => void) => {
       if (newAgentId !== agentId) {
-        updateLineWithHistory(lineId, { agentId: newAgentId });
+        useProjectStore.getState().commit(assignSinger([lineId], newAgentId));
         noteGuideSignal("edit.singer");
       }
       close();
     },
-    [lineId, agentId, updateLineWithHistory],
+    [lineId, agentId],
   );
 
   const handleAddNew = useCallback(
@@ -46,12 +46,12 @@ const GutterAgentPicker: React.FC<GutterAgentPickerProps> = ({ lineId, lineIndex
       if (!newAgentName.trim()) return;
       const newId = nextAgentId(agents);
       addAgent({ id: newId, type: "person", name: newAgentName.trim() });
-      updateLineWithHistory(lineId, { agentId: newId });
+      useProjectStore.getState().commit(assignSinger([lineId], newId));
       noteGuideSignal("edit.singer");
       setNewAgentName("");
       close();
     },
-    [lineId, agents, newAgentName, addAgent, updateLineWithHistory],
+    [lineId, agents, newAgentName, addAgent],
   );
 
   return (

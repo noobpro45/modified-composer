@@ -1,7 +1,9 @@
-import { type TimeRange, wholeSongRange } from "@/domain/group/shared-timing";
-import { effectiveTrackWords } from "@/domain/line/effective-words";
-import type { LyricLine } from "@/domain/line/model";
-import { boundsOverlap } from "@/domain/word/overlap";
+import { type TimeRange, wholeSongRange } from "@braccato/insync/group-shared-timing";
+import type { LyricLine } from "@braccato/insync/line";
+import { drawnSyllables } from "@braccato/insync/line-drawn-track";
+import { trackRole } from "@braccato/insync/line-track";
+import { boundsOverlap } from "@braccato/insync/word-overlap";
+import { getSplitCharacter } from "@/utils/split-character";
 import { pastedWordBounds } from "@/views/timeline/apply-paste-to-lines";
 import { bgTrackHeight, wordBlockWidth } from "@/views/timeline/row-geometry";
 import type { ClipboardData } from "@/views/timeline/selection-types";
@@ -59,7 +61,7 @@ function computeGhosts(
 
     let overlaps = outOfBounds;
     if (targetLine && !outOfBounds) {
-      const existingWords = effectiveTrackWords(targetLine, isBg ? "bg" : "word") ?? [];
+      const existingWords = drawnSyllables(targetLine, trackRole(isBg ? "bg" : "word"), getSplitCharacter());
       overlaps = existingWords.some((existing) => boundsOverlap(pasted, existing));
     }
 
@@ -82,7 +84,7 @@ function computeGhosts(
     }
 
     ghosts.push({
-      text: entry.word.text,
+      text: entry.word.text + entry.word.sep,
       left,
       width,
       trackTop,

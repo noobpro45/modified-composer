@@ -1,7 +1,7 @@
+import { formatTime } from "@braccato/insync/format-time";
+import { pluralize } from "@braccato/insync/pluralize";
 import { Button } from "@/ui/button";
 import { SingerTag } from "@/ui/singer-tag";
-import { formatTime } from "@/utils/format-time";
-import { pluralize } from "@/utils/pluralize";
 import { LoopToggle } from "@/views/timeline/loop-toggle";
 import { stopSelectionPlayback } from "@/views/timeline/selection-playback";
 import { selectionPlaybackIcon } from "@/views/timeline/selection-playback-icon";

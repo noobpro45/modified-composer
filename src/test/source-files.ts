@@ -18,6 +18,14 @@ function* walkSourceFiles(root: string): Generator<string> {
   }
 }
 
+function relativeTo(root: string, file: string): string {
+  return relative(root, file).split("\\").join("/");
+}
+
+function* walkScannedSources(): Generator<{ file: string; rel: string }> {
+  for (const file of walkSourceFiles(SRC_ROOT)) yield { file, rel: relativeTo(SRC_ROOT, file) };
+}
+
 function* walkStylesheets(root: string): Generator<string> {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     const full = join(root, entry.name);
@@ -34,8 +42,7 @@ function isTestFile(relPath: string): boolean {
 function findProductionMatches(pattern: RegExp, allowed: (relPath: string) => boolean): string[] {
   const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
   const offenders: string[] = [];
-  for (const file of walkSourceFiles(SRC_ROOT)) {
-    const rel = relative(SRC_ROOT, file).split("\\").join("/");
+  for (const { file, rel } of walkScannedSources()) {
     if (isTestFile(rel) || allowed(rel)) continue;
     const code = readFileSync(file, "utf8");
     for (const match of code.matchAll(global)) {
@@ -47,4 +54,4 @@ function findProductionMatches(pattern: RegExp, allowed: (relPath: string) => bo
 
 // -- Exports ------------------------------------------------------------------
 
-export { findProductionMatches, isTestFile, SRC_ROOT, walkSourceFiles, walkStylesheets };
+export { findProductionMatches, isTestFile, SRC_ROOT, walkScannedSources, walkSourceFiles, walkStylesheets };

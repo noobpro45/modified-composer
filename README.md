@@ -37,7 +37,7 @@ The heavy tools are there when a song asks for them. Composer can separate the v
 
 - **Standalone Windows Application**: Packaged with [Wails v2](https://wails.io) as a native Windows x64 binary.
 - **Hardware-accelerated WebGPU/DirectX**: Bypasses browser memory quotas and persistent storage limitations.
-- **Local Proxy Bridge & MCP Relay**: Built-in Go bridge proxies external API requests and model downloads (bypassing Cloudflare/CORS origin blocks) and relays Streamable HTTP MCP requests (`/mcp`) so AI agents can edit lyrics and transliterations.
+- **Local Proxy Bridge & MCP Relay**: Built-in Go bridge proxies external API requests and model downloads (bypassing Cloudflare/CORS origin blocks) and relays Streamable HTTP MCP requests (`/mcp`) so AI agents with audio and vision can inspect timeline snapshots, listen to clips, and edit or sync lyrics and transliterations.
 - **Bilingual Timeline Display**: View original lyrics and romanization simultaneously directly on the word blocks.
 - **Multi-Provider AI Translation & Romanization**: Choose between Google Translate or your own AI provider API key (Gemini, OpenAI, OpenRouter, Anthropic, or custom OpenAI-compatible endpoints) for generating translations and romanizations.
 
@@ -70,7 +70,7 @@ Your work saves automatically as you go. Audio files you load stay on your machi
 
 ### Audio Tools
 
-- **Vocal Separation**: Mel-Band RoFormer (high-quality) and HTDemucs v4, running in-browser/desktop via ONNX Runtime Web with WebGPU acceleration and automatic CPU fallback.
+- **Vocal Separation**: Mel-Band RoFormer (high-quality) and HTDemucs v4, running in-browser/desktop via ONNX Runtime Web with WebGPU acceleration (displaying the active GPU in Settings), automatic CPU fallback, and direct stem downloads from the playback source menu.
 - **Pitch Tracking**: Swift-F0 neural pitch estimation displayed alongside your waveform.
 - **Beat & Tempo Detection**: Beat-This neural beat grid alignment.
 - **Spectrum & Pitch Guide**: Switch between native tile-cached Spectrum and classic waveform, inspect vocal harmonics, or track pitch contours directly on the timeline.

@@ -1,16 +1,16 @@
-import { DEFAULT_AGENTS } from "@/domain/agent/colors";
+import { DEFAULT_AGENTS } from "@braccato/insync/agent-colors";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { renderHook } from "vitest-browser-react";
 import { usePersistence } from "@/hooks/usePersistence";
 import { useVocalOnsetSnapPoints } from "@/hooks/useVocalOnsetSnapPoints";
 import { saveAudioFile, saveCurrentProject } from "@/lib/persistence";
 import { PROJECT_STORE_NAME, setInStore } from "@/lib/persistence-idb";
-import type { SavedProject } from "@/lib/saved-project";
+import type { SavedProjectV3 } from "@/lib/saved-project";
 import { useProjectStore } from "@/stores/project";
 import { useSettingsStore } from "@/stores/settings";
 import { createMp3File } from "@/test/audio-fixtures";
 import { createProjectSaveInput, snapPoints } from "@/test/factories";
 import { render } from "@/test/render";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { renderHook } from "vitest-browser-react";
 
 // -- Helpers ------------------------------------------------------------------
 
@@ -68,7 +68,7 @@ describe("usePersistence · customSnapPoints hydration", () => {
   it("a legacy saved project (no customSnapPoints) hydrates the store to []", async () => {
     useProjectStore.setState({ customSnapPoints: snapPoints([1, 2]) });
 
-    const legacyRecord: SavedProject = {
+    const legacyRecord: SavedProjectV3 = {
       version: 1,
       savedAt: Date.now(),
       metadata: { title: "legacy", artists: [], album: "", duration: 0 },

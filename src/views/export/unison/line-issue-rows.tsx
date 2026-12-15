@@ -1,10 +1,12 @@
-import type { LyricLine } from "@/domain/line/model";
+import type { LyricLine } from "@braccato/insync/line";
+import { backgroundText, lineText } from "@braccato/insync/line-text";
+import { splitIntoWordsWithMeta } from "@braccato/insync/lyric-words";
+import { pluralize } from "@braccato/insync/pluralize";
+import { useMemo, useState } from "react";
 import type { LineIssue } from "@/domain/unison/submit-checks";
 import { useProjectStore } from "@/stores/project";
-import { pluralize } from "@/utils/pluralize";
-import { splitIntoWordsWithMeta } from "@/utils/sync-helpers";
+import { getSplitCharacter } from "@/utils/split-character";
 import { revealLineInTimeline } from "@/views/timeline/line-reveal-request";
-import { useMemo, useState } from "react";
 
 // -- Interfaces ----------------------------------------------------------------
 
@@ -42,12 +44,14 @@ function issueLabel(issue: LineIssue): string {
 
 function issueText(line: LyricLine | undefined, issue: LineIssue): string {
   if (!line) return "";
-  return issue.track === "main" ? line.text : (line.backgroundText ?? "");
+  return issue.track === "main"
+    ? lineText(line, getSplitCharacter())
+    : (backgroundText(line, getSplitCharacter()) ?? "");
 }
 
 // Neighbouring problem words share one mark, so the underline runs across the space between them.
 function lyricSegments(text: string, problemSlots: readonly number[]): LyricSegment[] {
-  const { parts, trailingSpace } = splitIntoWordsWithMeta(text);
+  const { parts, trailingSpace } = splitIntoWordsWithMeta(text, getSplitCharacter());
   const problems = new Set(problemSlots);
   const segments: LyricSegment[] = [];
   let offset = 0;

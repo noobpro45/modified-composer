@@ -1,13 +1,17 @@
-import { type SharedTimingSuggestion, sharedTimingSuggestions } from "@/domain/group/shared-timing-suggestions";
-import { useAudioStore } from "@/stores/audio";
-import { useProjectStore } from "@/stores/project";
-import { type NoticeKind, hiddenByDismissal } from "@/ui/notices/notice-model";
-import { showKeptOwnTimingToast, showReplacedOwnTimingToast } from "@/utils/group-toast";
-import { pluralWord, pluralize } from "@/utils/pluralize";
-import { songEndOrUnbounded } from "@/utils/timing/song-end";
-import { shareGroupTimingWithUndo } from "@/views/timeline/share-group-timing";
+import { shareGroupTiming } from "@braccato/insync/commands/group-edits";
+import { NOTHING_SHARED } from "@braccato/insync/group-plans";
+import type { SharingOutcome } from "@braccato/insync/group-shared-placement";
+import { type SharedTimingSuggestion, sharedTimingSuggestions } from "@braccato/insync/group-shared-timing-suggestions";
+import { pluralize, pluralWord } from "@braccato/insync/pluralize";
+import { songEndOrUnbounded } from "@braccato/insync/song-end";
 import { IconClock } from "@tabler/icons-react";
 import { useMemo } from "react";
+import { useAudioStore } from "@/stores/audio";
+import { useProjectStore } from "@/stores/project";
+import { hiddenByDismissal, type NoticeKind } from "@/ui/notices/notice-model";
+import { showKeptOwnTimingToast, showReplacedOwnTimingToast } from "@/utils/group-toast";
+import { getSplitCharacter } from "@/utils/split-character";
+import { shareGroupTimingWithUndo } from "@/views/timeline/share-group-timing";
 
 // -- Functions ----------------------------------------------------------------
 
@@ -20,9 +24,11 @@ function detailText(suggestion: SharedTimingSuggestion): string {
 
 function shareAll(visible: readonly SharedTimingSuggestion[]): void {
   const { duration } = useAudioStore.getState();
-  const outcomes = visible.map((suggestion) =>
-    useProjectStore.getState().shareGroupTiming(suggestion.groupId, duration),
-  );
+  const outcomes = visible.map((suggestion) => {
+    let sharing: SharingOutcome = NOTHING_SHARED;
+    useProjectStore.getState().commit(shareGroupTiming(suggestion.groupId, duration, (planned) => (sharing = planned)));
+    return sharing;
+  });
   showKeptOwnTimingToast(
     outcomes.flatMap((outcome) => outcome.keptOwnTiming),
     "timeline",
@@ -44,7 +50,7 @@ function useSharedTimingNotice(): NoticeKind | null {
   const duration = useAudioStore((s) => s.duration);
 
   const suggestions = useMemo(
-    () => sharedTimingSuggestions(lines, groups, songEndOrUnbounded(duration)),
+    () => sharedTimingSuggestions(lines, groups, getSplitCharacter(), songEndOrUnbounded(duration)),
     [lines, groups, duration],
   );
   const { visible, dismissedFingerprints } = useMemo(

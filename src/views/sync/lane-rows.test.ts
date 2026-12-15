@@ -1,11 +1,22 @@
+import type { LyricLine } from "@braccato/insync/line";
+import { lineFromFields } from "@braccato/insync/line-from-fields";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
+import { getLanguageDisplayLine, type LanguageDisplayLine } from "@/domain/language/display";
 import { describe, expect, it } from "vitest";
 import { useSettingsStore } from "@/stores/settings";
 import { createLine } from "@/test/factories";
+import { getSplitCharacter } from "@/utils/split-character";
 import { buildLaneRows } from "@/views/sync/lane-rows";
 
 const rowFor = (text: string) => {
   const line = createLine({ id: "l0", text });
-  return buildLaneRows({ lines: [line], displayLines: [line], agents: [], groupTags: new Map(), folded: new Set() })[0];
+  return buildLaneRows({
+    lines: [line],
+    displayLines: [getLanguageDisplayLine(line, "original", getSplitCharacter())],
+    agents: [],
+    groupTags: new Map(),
+    folded: new Set(),
+  })[0];
 };
 
 describe("buildLaneRows word runs", () => {
@@ -43,8 +54,18 @@ describe("buildLaneRows word runs", () => {
 });
 
 describe("buildLaneRows per-line reuse", () => {
+  // Display lines are kept per line and split character, as the Sync view keeps them.
+  const displays = new WeakMap<LyricLine, { splitCharacter: string; display: LanguageDisplayLine }>();
+  const displayOf = (line: LyricLine) => {
+    const splitCharacter = useSettingsStore.getState().splitCharacter;
+    const cached = displays.get(line);
+    if (cached?.splitCharacter === splitCharacter) return cached.display;
+    const display = getLanguageDisplayLine(line, "original", getSplitCharacter());
+    displays.set(line, { splitCharacter, display });
+    return display;
+  };
   const rowsOf = (lines: ReturnType<typeof createLine>[]) =>
-    buildLaneRows({ lines, displayLines: lines, agents: [], groupTags: new Map(), folded: new Set() });
+    buildLaneRows({ lines, displayLines: lines.map(displayOf), agents: [], groupTags: new Map(), folded: new Set() });
 
   it("rebuilds only a replaced line, matches a fresh computation, and follows the split character", () => {
     useSettingsStore.setState({ splitCharacter: "|" });
@@ -63,23 +84,29 @@ describe("buildLaneRows per-line reuse", () => {
     expect(after).toEqual(rowsOf(next.map((line) => ({ ...line }))));
 
     useSettingsStore.setState({ splitCharacter: "/" });
-    expect(rowsOf(next)[0].wordTexts).toEqual(["Walk|ing", "the", "line"]);
+    expect(rowsOf(next)[0].wordTexts).toEqual(["Walk", "ing", "the", "line"]);
   });
 
   it("regression: populates transliteration fields and retains original words when showBoth is true", () => {
-    const line: ReturnType<typeof createLine> = {
-      ...createLine({
+    const line = lineFromFields(
+      {
         id: "line-both",
+        agentId: "v1",
         text: "こんにちは 世界",
-      }),
-      transliteration: {
-        language: "ja-Latn",
-        origin: "manual",
-        sourceFingerprint: "fp-1",
-        text: "konnichiwa sekai",
-        segments: [{ original: "こんにちは 世界", transliteration: "konnichiwa sekai" }],
+        languages: {
+          transliteration: {
+            language: "ja-Latn",
+            origin: "manual",
+            sourceFingerprint: "fp-1",
+            main: {
+              text: "konnichiwa sekai",
+              segments: [{ original: "こんにちは 世界", transliteration: "konnichiwa sekai" }],
+            },
+          },
+        },
       },
-    };
+      DEFAULT_SPLIT_CHARACTER,
+    );
     const displayLine = {
       text: "こんにちは 世界 (konnichiwa sekai)",
       wordTexts: ["konnichiwa", "sekai"],

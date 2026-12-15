@@ -1,3 +1,4 @@
+import { roleWords } from "@braccato/insync/line-track";
 import { afterEach, describe, expect, it } from "vitest";
 import { useAudioStore } from "@/stores/audio";
 import { useProjectStore } from "@/stores/project";
@@ -11,9 +12,9 @@ import {
   releasePointer,
   trackRect,
 } from "@/test/timeline-dnd-rows";
+import { wordInsetPx } from "@/views/timeline/row-geometry";
 import { TimelinePanel } from "@/views/timeline/timeline-panel";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
-import { wordInsetPx } from "@/views/timeline/row-geometry";
 
 // -- Helpers -------------------------------------------------------------------
 
@@ -67,10 +68,10 @@ describe("TimelinePanel drag ghost snapping", () => {
     releasePointer(bg.left + 400, bg.top + bg.height / 2);
     await expect
       .poll(() =>
-        useProjectStore
-          .getState()
-          .lines.find((l) => l.id === "line-1")
-          ?.backgroundWords?.map((w) => w.text.trim()),
+        roleWords(
+          useProjectStore.getState().lines.find((l) => l.id === "line-1"),
+          "bg",
+        )?.map((w) => w.text.trim()),
       )
       .toEqual(["first"]);
   });

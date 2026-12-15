@@ -1,7 +1,8 @@
-import { type LanguageDisplayLine, type LanguageTextVariant, getLanguageDisplayLine } from "@/domain/language/display";
-import type { LyricLine } from "@/domain/line/model";
-import { useSettingsStore } from "@/stores/settings";
+import { getLanguageDisplayLine, type LanguageDisplayLine, type LanguageTextVariant } from "@/domain/language/display";
+import type { LyricLine } from "@braccato/insync/line";
 import { useMemo } from "react";
+import { useSettingsStore } from "@/stores/settings";
+import { getSplitCharacter } from "@/utils/split-character";
 
 // -- Interfaces ---------------------------------------------------------------
 
@@ -18,7 +19,7 @@ interface DisplayLineCache {
 function displayLineFor(cache: DisplayLineCache, line: LyricLine): SyncDisplayLine {
   const cached = cache.byLine.get(line);
   if (cached) return cached;
-  const displayLine = { ...line, ...getLanguageDisplayLine(line, cache.textVariant) };
+  const displayLine = { ...line, ...getLanguageDisplayLine(line, cache.textVariant, getSplitCharacter()) };
   cache.byLine.set(line, displayLine);
   return displayLine;
 }

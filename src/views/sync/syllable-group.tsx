@@ -1,7 +1,8 @@
-import { useProjectStore } from "@/stores/project";
-import { IconButton } from "@/ui/icon-button";
+import { mergeSyllableGroup } from "@braccato/insync/commands/word-edits";
 import { IconArrowMerge } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { useProjectStore } from "@/stores/project";
+import { IconButton } from "@/ui/icon-button";
 
 // -- Interfaces ---------------------------------------------------------------
 
@@ -35,7 +36,7 @@ const SyllableGroup: React.FC<SyllableGroupProps> = ({ label, merge, children })
             icon={<IconArrowMerge className="size-3" />}
             onClick={(event) => {
               event.stopPropagation();
-              useProjectStore.getState().mergeSyllableGroupIntoWord(merge.lineId, "words", [merge.wordIndex]);
+              useProjectStore.getState().commit(mergeSyllableGroup(merge.lineId, "words", [merge.wordIndex]));
             }}
             onKeyDown={(event) => event.stopPropagation()}
           />

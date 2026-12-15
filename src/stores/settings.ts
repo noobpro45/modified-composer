@@ -1,3 +1,6 @@
+import type { BackgroundSeparator } from "@braccato/insync/background-vocal-brackets";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
+import { DEFAULT_MIN_WORD_DURATION } from "@braccato/insync/word-spaces";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { AiProviderPreset, LanguageProviderMode } from "@/domain/language/ai-providers";
@@ -24,12 +27,10 @@ import { SNAP_DEFAULTS, type SnapSettings } from "@/stores/settings-snap";
 import { UNISON_SETTING_DEFAULTS, type UnisonSettings } from "@/stores/settings-unison";
 import { DEFAULT_BRIDGE_URL } from "@/utils/composer-bridge-url";
 import { PREVIEW_SIDEBAR_WIDTH } from "@/utils/preview-sidebar-width";
-import { DEFAULT_MIN_WORD_DURATION } from "@/utils/word-spaces";
 
 // -- Types --------------------------------------------------------------------
 
 type GranularityDefault = "word" | "line";
-type LinkedDivergenceAction = "ask" | "apply" | "detach";
 type PreviewRenderer = "braccato" | "am-lyrics";
 type VocalModelVariant = "fp16" | "fp32" | "roformer";
 type LanguageAutoGenerate = "auto" | "manual";
@@ -102,6 +103,7 @@ interface SettingsState extends AlignmentSettings, SnapSettings, SpectrumSetting
   aiApiKey: string;
   aiBaseUrl: string;
   aiModel: string;
+  backgroundSeparator: BackgroundSeparator;
 
   confirmReplaceLyrics: boolean;
   confirmSyncReset: boolean;
@@ -112,7 +114,6 @@ interface SettingsState extends AlignmentSettings, SnapSettings, SpectrumSetting
   confirmApplyToAllSyllableSplit: boolean;
   confirmConformToGroup: boolean;
   confirmClearImportedSongDetails: boolean;
-  linkedDivergenceAction: LinkedDivergenceAction;
 
   previewRenderer: PreviewRenderer;
 
@@ -193,7 +194,7 @@ const DEFAULTS: SettingsState = {
   showGuide: true,
   guideHints: true,
   showSyllableIndicators: true,
-  splitCharacter: "|",
+  splitCharacter: DEFAULT_SPLIT_CHARACTER,
   autoExtractBackgroundVocals: true,
   mergeStandaloneBackgroundLines: true,
   preserveBracketsOnExtraction: true,
@@ -205,6 +206,7 @@ const DEFAULTS: SettingsState = {
   aiApiKey: "",
   aiBaseUrl: "",
   aiModel: "gemini-3.8-flash",
+  backgroundSeparator: "comma",
 
   confirmReplaceLyrics: true,
   confirmSyncReset: true,
@@ -215,7 +217,6 @@ const DEFAULTS: SettingsState = {
   confirmApplyToAllSyllableSplit: true,
   confirmConformToGroup: true,
   confirmClearImportedSongDetails: true,
-  linkedDivergenceAction: "ask",
 
   previewRenderer: "braccato",
 
@@ -253,7 +254,6 @@ const useSettingsStore = create<SettingsState & SettingsActions>()(
           confirmApplyToAllSyllableSplit: state.confirmApplyToAllSyllableSplit,
           confirmConformToGroup: state.confirmConformToGroup,
           confirmClearImportedSongDetails: state.confirmClearImportedSongDetails,
-          linkedDivergenceAction: state.linkedDivergenceAction,
           cobaltInstances: state.cobaltInstances,
           selectedCobaltInstanceId: state.selectedCobaltInstanceId,
           cobaltInstanceStatus: state.cobaltInstanceStatus,

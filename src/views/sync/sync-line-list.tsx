@@ -1,15 +1,20 @@
+import type { LinkGroup } from "@braccato/insync/group";
+import { instancePositionsByLineId } from "@braccato/insync/instance-enumerate";
+import { isLinked } from "@braccato/insync/instance-predicates";
+import { lineTransliteration } from "@braccato/insync/language-line-languages";
+import type { LyricLine } from "@braccato/insync/line";
+import { effectiveBounds } from "@braccato/insync/line-bounds";
+import { drawnSyllables, drawnUntimedSyllables } from "@braccato/insync/line-drawn-track";
+import { isLineSynced } from "@braccato/insync/line-predicates";
+import { backgroundText, lineText } from "@braccato/insync/line-text";
+import { mainTrack, timedSyllables } from "@braccato/insync/line-track";
+import type { SkippedInstance } from "@braccato/insync/sync-skipped-instances";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ListItem, Virtuoso, type VirtuosoHandle } from "react-virtuoso";
-import type { LinkGroup } from "@/domain/group/template";
-import { instancePositionsByLineId } from "@/domain/instance/enumerate";
-import { isLinked } from "@/domain/instance/predicates";
 import type { LanguageDisplayLine } from "@/domain/language/display";
-import { effectiveBounds } from "@/domain/line/bounds";
-import type { LyricLine } from "@/domain/line/model";
-import { isLineSynced } from "@/domain/line/predicates";
-import type { SkippedInstance } from "@/domain/sync/skipped-instances";
 import { useScrollParent } from "@/hooks/use-scroll-parent";
 import { cancelNextFrame, nextFrame } from "@/lib/frame-loop";
+import { getSplitCharacter } from "@/utils/split-character";
 import { ScrollableLine, type ScrollableLineLinkInfo } from "@/views/sync/scrollable-line";
 import { SkippedInstanceBand } from "@/views/sync/skipped-instance-band";
 import { type SyncLineListHandlers, useRowCallbacks } from "@/views/sync/use-row-callbacks";
@@ -141,6 +146,7 @@ const SyncLineList: React.FC<SyncLineListProps> = ({
 
   const renderLine = (index: number, line: LyricLine) => {
     const displayLine = displayLines[index];
+    const trans = lineTransliteration(line);
     const timing = effectiveBounds(line);
     const skipped = skippedByLastLineId.get(line.id);
     const skippedGroup = skipped && groupsById.get(skipped.groupId);
@@ -150,21 +156,23 @@ const SyncLineList: React.FC<SyncLineListProps> = ({
           {...rowCallbacks(index)}
           lineId={line.id}
           lineNumber={index + 1}
-          text={line.text}
+          text={lineText(line, getSplitCharacter())}
           displayText={displayLine.text}
           displayWordTexts={displayLine.wordTexts}
           transliterationWordTexts={displayLine.transliterationWordTexts}
           backgroundTransliterationWordTexts={displayLine.backgroundTransliterationWordTexts}
-          transliterationText={line.transliteration?.text}
-          backgroundTransliterationText={line.transliteration?.backgroundText}
+          transliterationText={trans?.main.text}
+          backgroundTransliterationText={trans?.bg?.text}
           showBoth={showBoth}
           isCurrent={index === currentLineIndex}
-          agentId={line.agentId}
-          backgroundText={line.backgroundText}
+          agentId={mainTrack(line).agentId}
+          backgroundText={backgroundText(line, getSplitCharacter())}
           displayBackgroundText={displayLine.backgroundText}
           displayBackgroundWordTexts={displayLine.backgroundWordTexts}
-          backgroundWords={displayLine.backgroundWords ?? line.backgroundWords}
-          words={displayLine.words ?? line.words}
+          backgroundWords={displayLine.backgroundWords ?? drawnSyllables(line, "bg", getSplitCharacter())}
+          untimedBackgroundWords={drawnUntimedSyllables(line, "bg")}
+          words={displayLine.words ?? timedSyllables(mainTrack(line))}
+          untimedWords={drawnUntimedSyllables(line, "main")}
           lineBegin={timing?.begin}
           lineEnd={timing?.end}
           lineSynced={isLineSynced(line)}

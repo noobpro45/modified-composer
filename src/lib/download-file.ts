@@ -14,14 +14,18 @@ function localDateStamp(date: Date = new Date()): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
+function downloadUrl(url: string, fileName: string): void {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = fileName;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
+}
+
+function downloadBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  downloadUrl(url, fileName);
   URL.revokeObjectURL(url);
 }
 
@@ -63,4 +67,4 @@ async function downloadJson(value: unknown, fileName: string): Promise<boolean> 
   return downloadText(json, fileName, "application/json");
 }
 
-export { sanitizeFileName, localDateStamp, downloadBlob, downloadText, downloadJson };
+export { downloadBlob, downloadJson, downloadText, downloadUrl, localDateStamp, sanitizeFileName };

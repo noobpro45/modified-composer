@@ -1,35 +1,64 @@
-import { mappedTransliteration, withAlignedTransliteration } from "@/domain/language/align";
-import { languageSourceFingerprint } from "@/domain/language/fingerprint";
-import { manualSegments } from "@/domain/language/manual-segments";
-import type { TransliterationTrack } from "@/domain/language/model";
-import { manualBackgroundWordEdit } from "@/domain/line/background";
-import type { LyricLine } from "@/domain/line/model";
-import { trackWords } from "@/domain/line/tracks";
-import type { WordTiming } from "@/domain/word/timing";
+import type { LanguagePiece, LanguagePieces, LineLanguage, LineLanguages } from "@braccato/insync/language";
+import { withAlignedTransliteration } from "@braccato/insync/language-align";
+import { languageSourceFingerprint } from "@braccato/insync/language-fingerprint";
+import { lineTransliteration } from "@braccato/insync/language-line-languages";
+import { wholeLineSegments } from "@braccato/insync/language-manual-segments";
+import { mappedTransliteration, pieceOf, trackPieces } from "@braccato/insync/language-pieces";
+import type { LyricLine, Syllable } from "@braccato/insync/line";
+import { backgroundText, lineText } from "@braccato/insync/line-text";
+import { drawnSyllables } from "@braccato/insync/line-drawn-track";
+import { mainTrack, timedSyllables, trackRole } from "@braccato/insync/line-track";
 
 // -- Helpers ------------------------------------------------------------------
 
-function buildTransliterationTrack(
-  rawLine: LyricLine,
+function buildUpdatedPieces(
+  syllables: readonly Syllable[],
+  existingPieces: LanguagePieces | undefined,
+  wordId: string,
+  nextTransliteration: string,
+): LanguagePieces {
+  const next: Record<string, LanguagePiece> = {};
+  for (const syllable of syllables) {
+    if (syllable.id === wordId) {
+      const existing = pieceOf(existingPieces, syllable);
+      next[syllable.id] = {
+        ...existing,
+        text: nextTransliteration,
+      };
+    } else {
+      const existing = pieceOf(existingPieces, syllable);
+      next[syllable.id] = existing ?? { text: syllable.text };
+    }
+  }
+  return next;
+}
+
+function buildTransliterationLanguage(
+  line: LyricLine,
   type: "word" | "bg",
   fullText: string,
+  pieces: LanguagePieces | undefined,
+  splitChar: string,
   sourceLanguage?: string,
-): TransliterationTrack {
-  const existing = rawLine.transliteration;
+): LineLanguage {
+  const existing = lineTransliteration(line);
+  const mainText = lineText(line, splitChar);
+  const bgText = backgroundText(line, splitChar);
   const language = existing?.language ?? `${sourceLanguage || "und"}-Latn`;
-  const sourceFingerprint = languageSourceFingerprint(rawLine.text, rawLine.backgroundText);
+  const sourceFingerprint = languageSourceFingerprint(splitChar, mainText, bgText);
 
   if (type === "word") {
     return {
       language,
       origin: "manual",
       sourceFingerprint,
-      text: fullText,
-      ...(existing?.backgroundText !== undefined ? { backgroundText: existing.backgroundText } : {}),
-      segments: manualSegments(rawLine, fullText),
-      ...(existing?.backgroundSegments ? { backgroundSegments: existing.backgroundSegments } : {}),
-      alignmentStatus: "confirmed",
-      ...(existing?.backgroundAlignmentStatus ? { backgroundAlignmentStatus: existing.backgroundAlignmentStatus } : {}),
+      main: {
+        text: fullText,
+        segments: wholeLineSegments(mainText, fullText),
+        ...(pieces ? { pieces } : {}),
+        alignmentStatus: "confirmed",
+      },
+      ...(existing?.bg ? { bg: existing.bg } : {}),
     };
   }
 
@@ -37,59 +66,51 @@ function buildTransliterationTrack(
     language,
     origin: "manual",
     sourceFingerprint,
-    text: existing?.text ?? "",
-    backgroundText: fullText,
-    segments: existing?.segments ?? [],
-    backgroundSegments: manualSegments({ ...rawLine, text: rawLine.backgroundText ?? "" }, fullText),
-    ...(existing?.alignmentStatus ? { alignmentStatus: existing.alignmentStatus } : {}),
-    backgroundAlignmentStatus: "confirmed",
+    main: existing?.main ?? { text: "" },
+    bg: {
+      text: fullText,
+      segments: wholeLineSegments(bgText ?? "", fullText),
+      ...(pieces ? { pieces } : {}),
+      alignmentStatus: "confirmed",
+    },
   };
-}
-
-function seedWordTransliterations(
-  words: readonly WordTiming[],
-  wordIndex: number,
-  nextTransliteration: string,
-): WordTiming[] {
-  return words.map((word, index) => {
-    if (index === wordIndex) return { ...word, transliteration: nextTransliteration };
-    if (word.transliteration === undefined) return { ...word, transliteration: word.text.trimEnd() };
-    return word;
-  });
 }
 
 // -- Functions ----------------------------------------------------------------
 
 /**
- * Updates one word's (or line-synced line's) transliteration and keeps the
- * full-line `transliteration` track synchronized with per-word mappings.
+ * Updates one syllable's (or line-synced line's) transliteration and returns
+ * the updated `languages` field for `setLanguageFields`.
  */
 function wordTransliterationEdit(
-  rawLine: LyricLine,
-  wordIndex: number,
+  line: LyricLine,
+  syllableId: string,
   type: "word" | "bg",
   nextTransliteration: string,
+  splitChar: string,
   sourceLanguage?: string,
 ): Partial<LyricLine> {
   const trimmed = nextTransliteration.trim();
   if (!trimmed) return {};
 
-  // Line-synced lines have no `words` array; store transliteration on the line track only.
-  if (type === "word" && !rawLine.words?.length) {
-    return { transliteration: buildTransliterationTrack(rawLine, "word", trimmed, sourceLanguage) };
+  const role = trackRole(type);
+  const syllables = drawnSyllables(line, role, splitChar);
+
+  if (type === "word" && timedSyllables(mainTrack(line)).length === 0) {
+    const transliteration = buildTransliterationLanguage(line, "word", trimmed, undefined, splitChar, sourceLanguage);
+    const languages: LineLanguages = { ...line.languages, transliteration };
+    return { languages };
   }
 
-  const aligned = withAlignedTransliteration(rawLine);
-  const words = trackWords(aligned, type);
-  if (!words || wordIndex < 0 || wordIndex >= words.length) return {};
+  if (!syllables.some((s) => s.id === syllableId)) return {};
 
-  const updatedWords = seedWordTransliterations(words, wordIndex, trimmed);
-  const fullText = mappedTransliteration(updatedWords) ?? trimmed;
-  const transliteration = buildTransliterationTrack(rawLine, type, fullText, sourceLanguage);
-
-  return type === "word"
-    ? { words: updatedWords, transliteration }
-    : { ...manualBackgroundWordEdit(updatedWords), transliteration };
+  const aligned = withAlignedTransliteration(line, splitChar);
+  const existingPieces = trackPieces(aligned, role === "main" ? "main" : "bg");
+  const updatedPieces = buildUpdatedPieces(syllables, existingPieces, syllableId, trimmed);
+  const fullText = mappedTransliteration(syllables, updatedPieces) ?? trimmed;
+  const transliteration = buildTransliterationLanguage(line, type, fullText, updatedPieces, splitChar, sourceLanguage);
+  const languages: LineLanguages = { ...line.languages, transliteration };
+  return { languages };
 }
 
 // -- Exports ------------------------------------------------------------------
