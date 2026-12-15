@@ -1,17 +1,29 @@
+import { lineTransliteration } from "@braccato/insync/language-line-languages";
+import { pieceOf, trackPieces } from "@braccato/insync/language-pieces";
+import { lineFromFields } from "@braccato/insync/line-from-fields";
+import { lineText } from "@braccato/insync/line-text";
+import { mainTrack, roleWords, timedSyllables } from "@braccato/insync/line-track";
+import { useEffect, useRef, useState } from "react";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { useEffect, useRef, useState } from "react";
-import { WordEditOverlay } from "@/views/timeline/word-edit-overlay";
 import { useProjectStore } from "@/stores/project";
-import { useTimelineStore } from "@/views/timeline/timeline-store";
 import { createLine, createWord } from "@/test/factories";
 import { render } from "@/test/render";
+import { wordAddress } from "@/test/word-address";
+import { getSplitCharacter } from "@/utils/split-character";
+import { useTimelineStore } from "@/views/timeline/timeline-store";
+import { WordEditOverlay } from "@/views/timeline/word-edit-overlay";
+
+function firstWordId(lineId: string): string {
+  const line = useProjectStore.getState().lines.find((candidate) => candidate.id === lineId);
+  return line ? wordAddress(line, 0).syllableId : `${lineId}-missing`;
+}
 
 function BareHarness({ lineId }: { lineId: string }) {
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div ref={ref}>
-      <WordEditOverlay lineId={lineId} wordIndex={0} type="word" scrollContainerRef={ref} />
+      <WordEditOverlay lineId={lineId} syllableId={firstWordId(lineId)} type="word" scrollContainerRef={ref} />
     </div>
   );
 }
@@ -29,7 +41,9 @@ function PositionedHarness({ lineId, wordKey }: { lineId: string; wordKey: strin
         id={wordKey}
         style={{ position: "absolute", left: "0px", top: "100px", width: "60px", height: "20px" }}
       />
-      {mounted && <WordEditOverlay lineId={lineId} wordIndex={0} type="word" scrollContainerRef={ref} />}
+      {mounted && (
+        <WordEditOverlay lineId={lineId} syllableId={firstWordId(lineId)} type="word" scrollContainerRef={ref} />
+      )}
     </div>
   );
 }
@@ -64,28 +78,35 @@ describe("WordEditOverlay", () => {
     await screen.getByRole("textbox", { name: "Edit word" }).fill("New words");
     await userEvent.keyboard("{Enter}");
 
-    await expect.poll(() => useProjectStore.getState().lines[0].text).toBe("New words");
+    await expect.poll(() => lineText(useProjectStore.getState().lines[0], getSplitCharacter())).toBe("New words");
     const after = useProjectStore.getState().lines[0];
-    expect(after.words).toBeUndefined();
-    expect(after.begin).toBe(0);
-    expect(after.end).toBe(3);
+    expect(roleWords(after, "main")).toBeUndefined();
+    expect(mainTrack(after).begin).toBe(0);
+    expect(mainTrack(after).end).toBe(3);
   });
 
   it("edits transliteration when textVariant is transliteration", async () => {
-    const line = {
-      ...createLine({
+    const splitChar = getSplitCharacter();
+    const line = lineFromFields(
+      {
         id: "lt",
+        agentId: "v1",
         text: "世界",
         words: [createWord({ text: "世界", begin: 0, end: 2 })],
-      }),
-      transliteration: {
-        language: "ja-Latn",
-        origin: "google" as const,
-        sourceFingerprint: "fp",
-        text: "sekai",
-        segments: [{ original: "世界", transliteration: "sekai" }],
+        languages: {
+          transliteration: {
+            language: "ja-Latn",
+            origin: "google",
+            sourceFingerprint: "fp",
+            main: {
+              text: "sekai",
+              segments: [{ original: "世界", transliteration: "sekai" }],
+            },
+          },
+        },
       },
-    };
+      splitChar,
+    );
     useProjectStore.setState({ lines: [line] });
     useTimelineStore.setState({ zoom: 100, textVariant: "transliteration" });
     const screen = await render(<PositionedHarness lineId={line.id} wordKey={`${line.id}-word-0`} />);
@@ -93,26 +114,34 @@ describe("WordEditOverlay", () => {
     await screen.getByRole("textbox", { name: "Edit transliteration" }).fill("se-kai");
     await userEvent.keyboard("{Enter}");
 
-    await expect.poll(() => useProjectStore.getState().lines[0].transliteration?.text).toBe("se-kai");
-    expect(useProjectStore.getState().lines[0].words?.[0]?.transliteration).toBe("se-kai");
-    expect(useProjectStore.getState().lines[0].text).toBe("世界");
+    await expect.poll(() => lineTransliteration(useProjectStore.getState().lines[0])?.main.text).toBe("se-kai");
+    const after = useProjectStore.getState().lines[0];
+    expect(pieceOf(trackPieces(after, "main"), timedSyllables(mainTrack(after))[0])?.text).toBe("se-kai");
+    expect(lineText(after, splitChar)).toBe("世界");
   });
 
   it("edits both word text and transliteration when textVariant is both", async () => {
-    const line = {
-      ...createLine({
+    const splitChar = getSplitCharacter();
+    const line = lineFromFields(
+      {
         id: "lb",
+        agentId: "v1",
         text: "世界",
         words: [createWord({ text: "世界", begin: 0, end: 2 })],
-      }),
-      transliteration: {
-        language: "ja-Latn",
-        origin: "google" as const,
-        sourceFingerprint: "fp",
-        text: "sekai",
-        segments: [{ original: "世界", transliteration: "sekai" }],
+        languages: {
+          transliteration: {
+            language: "ja-Latn",
+            origin: "google",
+            sourceFingerprint: "fp",
+            main: {
+              text: "sekai",
+              segments: [{ original: "世界", transliteration: "sekai" }],
+            },
+          },
+        },
       },
-    };
+      splitChar,
+    );
     useProjectStore.setState({ lines: [line] });
     useTimelineStore.setState({ zoom: 100, textVariant: "both" });
     const screen = await render(<PositionedHarness lineId={line.id} wordKey={`${line.id}-word-0`} />);
@@ -121,8 +150,9 @@ describe("WordEditOverlay", () => {
     await screen.getByRole("textbox", { name: "Edit transliteration" }).fill("mirai");
     await userEvent.keyboard("{Enter}");
 
-    await expect.poll(() => useProjectStore.getState().lines[0].text).toBe("未来");
-    expect(useProjectStore.getState().lines[0].transliteration?.text).toBe("mirai");
-    expect(useProjectStore.getState().lines[0].words?.[0]?.transliteration).toBe("mirai");
+    await expect.poll(() => lineText(useProjectStore.getState().lines[0], splitChar)).toBe("未来");
+    const after = useProjectStore.getState().lines[0];
+    expect(lineTransliteration(after)?.main.text).toBe("mirai");
+    expect(pieceOf(trackPieces(after, "main"), timedSyllables(mainTrack(after))[0])?.text).toBe("mirai");
   });
 });

@@ -1,142 +1,43 @@
-import { withAlignedTransliteration } from "@/domain/language/align";
 import {
-  normalizeTransliterationForEditing,
-  sourceWordCount,
-  timedTransliterationSlice,
-} from "@/domain/language/transliteration-format";
-import { type LyricLine, reconcileLine } from "@/domain/line/model";
-import type { WordTiming } from "@/domain/word/timing";
-import { stripSplitCharacter } from "@/utils/split-character";
-import { splitIntoWordsWithMeta } from "@/utils/sync-helpers";
+  getLanguageDisplayLine as insyncGetLanguageDisplayLine,
+  type LanguageDisplayLine as InsyncLanguageDisplayLine,
+} from "@braccato/insync/language-display";
+import type { LyricLine } from "@braccato/insync/line";
+
+// -- Types --------------------------------------------------------------------
 
 type LanguageTextVariant = "original" | "transliteration" | "both";
+
+interface LanguageDisplayLine extends InsyncLanguageDisplayLine {
+  transliterationWordTexts?: string[];
+  backgroundTransliterationWordTexts?: string[];
+}
+
+// -- Helpers ------------------------------------------------------------------
 
 function isLanguageTextVariant(value: unknown): value is LanguageTextVariant {
   return value === "original" || value === "transliteration" || value === "both";
 }
 
-interface LanguageDisplayLine {
-  text: string;
-  backgroundText?: string;
-  words?: WordTiming[];
-  backgroundWords?: WordTiming[];
-  wordTexts?: string[];
-  backgroundWordTexts?: string[];
-  transliterationWordTexts?: string[];
-  backgroundTransliterationWordTexts?: string[];
-}
-
-function sourceSlots(text: string): WordTiming[] {
-  const { parts, trailingSpace } = splitIntoWordsWithMeta(text);
-  return parts.map((part, index) => ({
-    text: trailingSpace[index] ? `${part} ` : part,
-    begin: index,
-    end: index + 1,
-  }));
-}
-
-function comparableText(value: string): string {
-  return stripSplitCharacter(value).replace(/\s+/g, " ").trim();
-}
-
-function displayText(word: WordTiming, index: number, words: WordTiming[]): string {
-  return timedTransliterationSlice({
-    text: word.transliteration || word.text.trimEnd(),
-    joinerAfter: index < words.length - 1 ? word.transliterationJoinerAfter : undefined,
-  }).text;
-}
-
-function displayAlignedText(words: WordTiming[], index: number, fallback: string): string {
-  const word = words[index];
-  const text = word.transliteration ?? fallback;
-  if (index === words.length - 1) return text;
-  const timed = timedTransliterationSlice({
-    text,
-    joinerAfter: word.transliterationJoinerAfter ?? (word.text.endsWith(" ") ? "  " : " "),
-  });
-  return `${timed.text}${timed.joinerAfter ?? ""}`;
-}
-
-function displayTrackTexts(
-  originalText: string,
-  alignedWords: WordTiming[] | undefined,
-  alignedSourceSlots: WordTiming[] | undefined,
-): string[] {
-  const sourceTexts = alignedSourceSlots?.map(displayText) ?? [];
-  if (!alignedWords?.length) return sourceTexts;
-
-  const coversFullTrack =
-    comparableText(alignedWords.map((word) => word.text).join("")) === comparableText(originalText);
-  if (coversFullTrack) {
-    const canUseSourceFallbackByIndex = alignedWords.length === sourceTexts.length;
-    return alignedWords.map((word, index) =>
-      displayAlignedText(alignedWords, index, canUseSourceFallbackByIndex ? sourceTexts[index] : word.text.trimEnd()),
-    );
+function getLanguageDisplayLine(line: LyricLine, variant: LanguageTextVariant, splitChar: string): LanguageDisplayLine {
+  if (variant !== "both") {
+    return insyncGetLanguageDisplayLine(line, variant, splitChar);
   }
-
-  // A partially synced line still needs labels for its untimed suffix. Render
-  // every canonical timing slot first (including syllable splits), then append
-  // the synthetic labels for source words that have not been timed yet.
-  const coveredSourceSlots = Math.min(
-    sourceWordCount(alignedWords.map((word) => word.text).join("")),
-    sourceTexts.length,
-  );
-  const canUseSourceFallbackByIndex = alignedWords.length === coveredSourceSlots;
-  const timedTexts = alignedWords.map((word, index) =>
-    displayAlignedText(alignedWords, index, canUseSourceFallbackByIndex ? sourceTexts[index] : word.text.trimEnd()),
-  );
-  return [...timedTexts, ...sourceTexts.slice(coveredSourceSlots)];
-}
-
-function getLanguageDisplayLine(line: LyricLine, variant: LanguageTextVariant): LanguageDisplayLine {
-  if (variant === "original" || !line.transliteration) {
-    return {
-      text: line.text,
-      backgroundText: line.backgroundText,
-      words: line.words,
-      backgroundWords: line.backgroundWords,
-    };
-  }
-
-  const alignedLine = withAlignedTransliteration(line);
-  const sourceLine = withAlignedTransliteration(
-    reconcileLine({
-      ...line,
-      words: sourceSlots(line.text),
-      ...(line.backgroundText ? { backgroundWords: sourceSlots(line.backgroundText) } : {}),
-    }),
-  );
-
-  const transWordTexts = line.transliteration.text
-    ? displayTrackTexts(line.text, alignedLine.words, sourceLine.words)
-    : undefined;
-
-  const bgTransWordTexts =
-    line.backgroundText && line.transliteration.backgroundText
-      ? displayTrackTexts(line.backgroundText, alignedLine.backgroundWords, sourceLine.backgroundWords)
-      : undefined;
+  const orig = insyncGetLanguageDisplayLine(line, "original", splitChar);
+  const trans = insyncGetLanguageDisplayLine(line, "transliteration", splitChar);
+  const hasTrans = trans.text && trans.text !== orig.text;
+  const hasBgTrans = orig.backgroundText && trans.backgroundText && trans.backgroundText !== orig.backgroundText;
 
   return {
-    text:
-      variant === "both" && line.transliteration.text
-        ? `${line.text} (${normalizeTransliterationForEditing(line.transliteration.text)})`
-        : line.transliteration.text
-          ? normalizeTransliterationForEditing(line.transliteration.text)
-          : line.text,
-    backgroundText:
-      variant === "both" && line.transliteration.backgroundText && line.backgroundText
-        ? `${line.backgroundText} (${normalizeTransliterationForEditing(line.transliteration.backgroundText)})`
-        : line.transliteration.backgroundText
-          ? normalizeTransliterationForEditing(line.transliteration.backgroundText)
-          : line.backgroundText,
-    words: alignedLine.words,
-    backgroundWords: alignedLine.backgroundWords,
-    wordTexts: transWordTexts,
-    backgroundWordTexts: bgTransWordTexts,
-    transliterationWordTexts: transWordTexts,
-    backgroundTransliterationWordTexts: bgTransWordTexts,
+    ...orig,
+    text: hasTrans ? `${orig.text} (${trans.text})` : orig.text,
+    backgroundText: hasBgTrans ? `${orig.backgroundText} (${trans.backgroundText})` : orig.backgroundText,
+    transliterationWordTexts: hasTrans ? trans.wordTexts : undefined,
+    backgroundTransliterationWordTexts: hasBgTrans ? trans.backgroundWordTexts : undefined,
   };
 }
 
-export { getLanguageDisplayLine, isLanguageTextVariant };
+// -- Exports ------------------------------------------------------------------
+
 export type { LanguageDisplayLine, LanguageTextVariant };
+export { getLanguageDisplayLine, isLanguageTextVariant };

@@ -12,6 +12,7 @@ import { SNAP_DISTANCE_SETTING } from "@/stores/settings-snap";
 
 interface RetiredSettings {
   confirmReplaceProjectFromHash?: boolean;
+  linkedDivergenceAction?: unknown;
   defaultRollingEdit?: unknown;
   defaultPreviewSidebar?: unknown;
   timelineSnapThreshold?: unknown;
@@ -19,7 +20,7 @@ interface RetiredSettings {
 
 // -- Constants ----------------------------------------------------------------
 
-const SETTINGS_PERSIST_VERSION = 17;
+const SETTINGS_PERSIST_VERSION = 19;
 
 // -- Migration ----------------------------------------------------------------
 
@@ -27,6 +28,7 @@ function migrateSettings(persistedState: unknown, version: number): unknown {
   if (!persistedState || typeof persistedState !== "object") return persistedState;
   const {
     confirmReplaceProjectFromHash: _retired,
+    linkedDivergenceAction: _retiredDivergenceAnswer,
     defaultRollingEdit,
     defaultPreviewSidebar,
     timelineSnapThreshold,
@@ -62,6 +64,8 @@ function migrateSettings(persistedState: unknown, version: number): unknown {
   }
   // Before 17 every saved fp16 was forced back to fp32, the default, so a saved fp32 is the old default, not a choice.
   if (version < 17) next.vocalModelVariant = "fp16";
+  // Earlier grants covered text editing only, before agents could hear audio and change timing.
+  if (version < 19) next.mcpAccess = false;
   const {
     librarySort,
     libraryView,
@@ -110,4 +114,4 @@ function migrateSettings(persistedState: unknown, version: number): unknown {
 
 // -- Exports ------------------------------------------------------------------
 
-export { SETTINGS_PERSIST_VERSION, migrateSettings };
+export { migrateSettings, SETTINGS_PERSIST_VERSION };

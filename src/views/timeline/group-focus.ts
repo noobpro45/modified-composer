@@ -1,10 +1,10 @@
-import { instanceStart, sharesTiming } from "@/domain/group/shared-timing";
-import type { LinkGroup } from "@/domain/group/template";
-import { instanceBounds } from "@/domain/instance/bounds";
-import { instanceIndicesOf, linesOfInstance } from "@/domain/instance/enumerate";
-import { belongsToInstance } from "@/domain/instance/predicates";
-import type { LyricLine } from "@/domain/line/model";
-import type { Bounds } from "@/domain/word/bounds";
+import type { LinkGroup } from "@braccato/insync/group";
+import { instanceStart, sharesTiming } from "@braccato/insync/group-shared-timing";
+import { instanceBounds } from "@braccato/insync/instance-bounds";
+import { instanceIndicesOf, linesOfInstance } from "@braccato/insync/instance-enumerate";
+import { belongsToInstance } from "@braccato/insync/instance-predicates";
+import type { LyricLine } from "@braccato/insync/line";
+import type { Bounds } from "@braccato/insync/word-bounds";
 
 // -- Types --------------------------------------------------------------------
 
@@ -105,18 +105,18 @@ function clampScrollLeft(scrollLeft: number, range: ScrollRange): number {
 
 // -- Exports ------------------------------------------------------------------
 
+export type { GroupFocus, ScrollRange };
 export {
-  adjacentInstance,
-  heardInstances,
-  instanceSpan,
-  FOCUS_SCROLL_MARGIN_PX,
   adjacentHeardInstance,
+  adjacentInstance,
   canHearInstance,
   clampScrollLeft,
   effectiveFocus,
+  FOCUS_SCROLL_MARGIN_PX,
   fittedFocusZoom,
   focusBounds,
   focusScrollRange,
+  heardInstances,
+  instanceSpan,
   isInFocus,
 };
-export type { GroupFocus, ScrollRange };

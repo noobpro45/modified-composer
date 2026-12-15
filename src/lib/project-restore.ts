@@ -1,13 +1,13 @@
-import { type LanguageTextVariant, isLanguageTextVariant } from "@/domain/language/display";
-import { hasTransliteration } from "@/domain/language/has-transliteration";
-import { type ResumePosition, isResumePosition } from "@/domain/project/resume-position";
-import { type ProjectTab, isProjectTab } from "@/domain/project/tab";
+import { isLanguageTextVariant, type LanguageTextVariant } from "@/domain/language/display";
+import { hasTransliteration } from "@braccato/insync/language-has-transliteration";
+import { isResumePosition, type ResumePosition } from "@/domain/project/resume-position";
+import { isProjectTab, type ProjectTab } from "@/domain/project/tab";
 import { applySavedProject } from "@/lib/apply-saved-project";
 import { migratePrimingTimings, repairProjectStems } from "@/lib/priming-migration";
 import { loadProjectAudio } from "@/lib/project-audio";
 import { loadProjectIndexEntry, saveProjectRecord } from "@/lib/project-repository";
 import { loadProjectRecord } from "@/lib/project-storage";
-import { NewerProjectError, type SavedProject, isFromNewerComposer, upgradeSavedProject } from "@/lib/saved-project";
+import { isFromNewerComposer, NewerProjectError, type SavedProject, upgradeSavedProject } from "@/lib/saved-project";
 import { useAudioStore } from "@/stores/audio";
 import { useProjectStore } from "@/stores/project";
 import { useSeparationStore } from "@/stores/separation";
@@ -42,14 +42,15 @@ let restoring = false;
 // -- Loading ------------------------------------------------------------------
 
 async function loadProjectForRestore(id: string): Promise<RestorePayload> {
-  const [project, audio, entry] = await Promise.all([
+  const [stored, audio, entry] = await Promise.all([
     loadProjectRecord(id),
     loadProjectAudio(id),
     loadProjectIndexEntry(id),
   ]);
-  if (isFromNewerComposer(project)) throw new NewerProjectError(id);
+  if (isFromNewerComposer(stored)) throw new NewerProjectError(id);
+  const project = stored && upgradeSavedProject(stored);
   if (project) {
-    const upgraded = upgradeSavedProject(project);
+    const upgraded = project !== stored;
     const migrated = await migratePrimingTimings(project, audio);
     await repairProjectStems(id, audio);
     if (upgraded || migrated) await saveProjectRecord(id, project);
@@ -127,12 +128,12 @@ function isRestoringProject(): boolean {
 
 // -- Exports ------------------------------------------------------------------
 
-export {
-  EMPTY_RESTORE,
-  loadProjectForRestore,
-  hasStoredProject,
-  hasRestorableContent,
-  applyProjectToStores,
-  isRestoringProject,
-};
 export type { RestorePayload };
+export {
+  applyProjectToStores,
+  EMPTY_RESTORE,
+  hasRestorableContent,
+  hasStoredProject,
+  isRestoringProject,
+  loadProjectForRestore,
+};

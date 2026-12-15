@@ -1,7 +1,8 @@
+import { removeGroup } from "@braccato/insync/commands/group-edits";
+import { pluralize } from "@braccato/insync/pluralize";
 import { useConfirmStore } from "@/stores/confirm-store";
 import { useProjectStore } from "@/stores/project";
 import { showGroupActionToast } from "@/utils/group-toast";
-import { pluralize } from "@/utils/pluralize";
 
 // -- Types --------------------------------------------------------------------
 
@@ -23,7 +24,7 @@ async function deleteGroupWithConfirm({ groupId, groupLabel, instanceCount }: De
     recoverable: true,
   });
   if (!ok) return;
-  useProjectStore.getState().removeGroup(groupId);
+  useProjectStore.getState().commit(removeGroup(groupId));
   showGroupActionToast("Group deleted");
 }
 

@@ -1,8 +1,9 @@
-import { normalizeLoadedMetadata } from "@/domain/project/normalize-metadata";
-import { createLine } from "@/test/factories";
-import { generateProjectTtml } from "@/utils/ttml";
-import { crossedProjectChange, keptTtmlEdit, typedTtmlEdit } from "@/views/export/ttml-edit-state";
+import { normalizeLoadedMetadata } from "@braccato/insync/project-normalize-metadata";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
+import { generateProjectTtml } from "@braccato/insync/ttml/write";
 import { describe, expect, it } from "vitest";
+import { createLine } from "@/test/factories";
+import { crossedProjectChange, keptTtmlEdit, typedTtmlEdit } from "@/views/export/ttml-edit-state";
 
 // -- Fixtures -----------------------------------------------------------------
 
@@ -15,6 +16,7 @@ function exportOf(texts: string[], duration: number): string {
       lines: texts.map((text, index) => createLine({ id: `l${index}`, text, begin: index, end: index + 1 })),
     },
     duration,
+    DEFAULT_SPLIT_CHARACTER,
   );
 }
 

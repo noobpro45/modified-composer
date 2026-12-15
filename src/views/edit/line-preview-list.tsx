@@ -1,11 +1,13 @@
-import type { Agent } from "@/domain/agent/model";
-import type { LinkGroup } from "@/domain/group/template";
-import { instancePositionsByLineId } from "@/domain/instance/enumerate";
-import type { LyricLine } from "@/domain/line/model";
+import type { Agent } from "@braccato/insync/agent";
+import type { LinkGroup } from "@braccato/insync/group";
+import { instancePositionsByLineId } from "@braccato/insync/instance-enumerate";
+import type { LyricLine } from "@braccato/insync/line";
+import { pluralize } from "@braccato/insync/pluralize";
+import { useMemo } from "react";
+import { Virtuoso } from "react-virtuoso";
 import { useScrollParent } from "@/hooks/use-scroll-parent";
 import { useSettingsStore } from "@/stores/settings";
 import { ListScroll } from "@/ui/scroll";
-import { pluralize } from "@/utils/pluralize";
 import {
   LinePreview,
   type LinePreviewRowHandlers,
@@ -13,8 +15,6 @@ import {
   PreviewGroupHeader,
 } from "@/views/edit/line-preview";
 import type { ParsedLine } from "@/views/edit/parse-lyrics";
-import { useMemo } from "react";
-import { Virtuoso } from "react-virtuoso";
 
 // -- Interfaces ---------------------------------------------------------------
 

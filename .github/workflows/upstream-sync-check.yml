@@ -1,0 +1,71 @@
+name: Upstream Sync Check
+
+on:
+  schedule:
+    - cron: "0 2 * * 1" # Every Monday at 02:00 UTC (09:00 WIB)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check upstream drift and merge conflicts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git remote add upstream https://github.com/better-lyrics/composer.git
+          git fetch upstream master
+
+          BEHIND=$(git rev-list --count HEAD..upstream/master)
+          EXISTING_ISSUE=$(gh issue list --label "upstream-sync" --state open --json number --jq '.[0].number // empty')
+
+          if [ "$BEHIND" -eq 0 ]; then
+            echo "Fork is up to date with upstream."
+            if [ -n "$EXISTING_ISSUE" ]; then
+              gh issue close "$EXISTING_ISSUE" --comment "Fork is now up to date with \`better-lyrics/composer\`."
+            fi
+            exit 0
+          fi
+
+          CONFLICTS=$(git merge-tree --write-tree --name-only HEAD upstream/master 2>/dev/null | tail -n +2 | grep -v '^$' || true)
+          if git merge-tree --write-tree HEAD upstream/master >/dev/null 2>&1; then
+            STATUS="Clean merge (0 conflicts)"
+            CONFLICT_SECTION="No direct git conflicts detected."
+          else
+            STATUS="Merge conflicts detected"
+            CONFLICT_SECTION=$(printf '```\n%s\n```' "$CONFLICTS")
+          fi
+
+          RECENT_COMMITS=$(git log --oneline --no-decorate -n 20 HEAD..upstream/master)
+          BODY=$(cat <<EOF
+          Upstream (\`better-lyrics/composer\`) is **$BEHIND commit(s)** ahead of \`noobpro45/modified-composer\`.
+
+          **Dry-run merge status:** $STATUS
+
+          ### Potential Conflicting Files
+          $CONFLICT_SECTION
+
+          ### Latest Upstream Commits (up to 20)
+          \`\`\`
+          $RECENT_COMMITS
+          \`\`\`
+
+          Run \`git fetch origin && git merge origin/master\` on a sync branch to update.
+          EOF
+          )
+
+          gh label create "upstream-sync" --color "0e8a16" --description "Upstream synchronization tracking" 2>/dev/null || true
+
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue edit "$EXISTING_ISSUE" --title "Upstream Sync: $BEHIND commit(s) behind better-lyrics/composer" --body "$BODY"
+          else
+            gh issue create --title "Upstream Sync: $BEHIND commit(s) behind better-lyrics/composer" --label "upstream-sync" --body "$BODY"
+          fi

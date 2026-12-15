@@ -5,15 +5,17 @@ import {
   instancePositionsByLineId,
   linesOfInstance,
   nextInstanceIdx,
-} from "@/domain/instance/enumerate";
-import { isLinked } from "@/domain/instance/predicates";
-import { type LooseLine, type LyricLine, reconcileLine } from "@/domain/line/model";
+} from "@braccato/insync/instance-enumerate";
+import { isLinked } from "@braccato/insync/instance-predicates";
+import type { LyricLine } from "@braccato/insync/line";
+import { type LineFields, lineFromFields } from "@braccato/insync/line-from-fields";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
 import { describe, expect, it } from "vitest";
 
 // -- Helpers ------------------------------------------------------------------
 
-function line(extras: Partial<LooseLine> = {}): LyricLine {
-  return reconcileLine({ id: "l1", text: "Hello", agentId: "v1", ...extras });
+function line(extras: Partial<LineFields> = {}): LyricLine {
+  return lineFromFields({ id: "l1", text: "Hello", agentId: "v1", ...extras }, DEFAULT_SPLIT_CHARACTER);
 }
 
 // -- linesOfInstance ----------------------------------------------------------

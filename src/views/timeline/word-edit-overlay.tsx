@@ -1,46 +1,56 @@
-import { withAlignedTransliteration } from "@/domain/language/align";
+import { setLanguageFields } from "@braccato/insync/commands/languages";
+import { typeWordText } from "@braccato/insync/commands/word-structure";
+import { withAlignedTransliteration } from "@braccato/insync/language-align";
+import { lineTransliteration } from "@braccato/insync/language-line-languages";
+import { pieceOf, trackPieces } from "@braccato/insync/language-pieces";
+import { drawnSyllables } from "@braccato/insync/line-drawn-track";
+import { trackRole } from "@braccato/insync/line-track";
+import { addressOf } from "@braccato/insync/selection-resolve";
+import { FloatingPortal } from "@floating-ui/react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { wordTransliterationEdit } from "@/domain/language/word-transliteration-edit";
-import { manualBackgroundWordEdit } from "@/domain/line/background";
-import { effectiveWordTextEdit, getEffectiveLine } from "@/domain/line/effective-words";
-import { reconcileLine } from "@/domain/line/model";
-import { trackWords } from "@/domain/line/tracks";
 import { cancelNextFrame, nextFrame } from "@/lib/frame-loop";
 import { noteGuideSignal } from "@/lib/guide-signals";
 import { useProjectStore } from "@/stores/project";
+import { getSplitCharacter } from "@/utils/split-character";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
-import { FloatingPortal } from "@floating-ui/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { wordBlockId } from "@/views/timeline/word-block-id";
 
 // -- Types --------------------------------------------------------------------
 
 interface WordEditOverlayProps {
   lineId: string;
-  wordIndex: number;
+  syllableId: string;
   type: "word" | "bg";
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
 }
 
 // -- Component ----------------------------------------------------------------
 
-const WordEditOverlay: React.FC<WordEditOverlayProps> = ({ lineId, wordIndex, type, scrollContainerRef }) => {
+const WordEditOverlay: React.FC<WordEditOverlayProps> = ({ lineId, syllableId, type, scrollContainerRef }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const transliterationInputRef = useRef<HTMLInputElement>(null);
-  const rawLines = useProjectStore((s) => s.lines);
+  const lines = useProjectStore((s) => s.lines);
   const sourceLanguage = useProjectStore((s) => s.metadata.language);
-  const updateLineWithHistory = useProjectStore((s) => s.updateLineWithHistory);
   const textVariant = useTimelineStore((s) => s.textVariant);
   const clearEditingWord = useTimelineStore((s) => s.clearEditingWord);
 
-  const rawLine = rawLines.find((l) => l.id === lineId);
-  const line = rawLine ? getEffectiveLine(rawLine) : undefined;
-  const wordsArray = line ? trackWords(line, type) : undefined;
+  const splitChar = getSplitCharacter();
+  const line = lines.find((l) => l.id === lineId);
+  const role = trackRole(type);
+  const wordsArray = line ? drawnSyllables(line, role, splitChar) : undefined;
+  const wordIndex = wordsArray?.findIndex((candidate) => candidate.id === syllableId) ?? -1;
   const word = wordsArray?.[wordIndex];
+
   const initialTransliteration = useMemo(() => {
-    if (!rawLine?.transliteration) return "";
-    if (type === "word" && !rawLine.words?.length) return rawLine.transliteration.text;
-    const alignedWord = trackWords(withAlignedTransliteration(rawLine), type)?.[wordIndex];
-    return alignedWord?.transliteration ?? word?.transliteration ?? "";
-  }, [rawLine, type, wordIndex, word]);
+    if (!line || !word) return "";
+    const trans = lineTransliteration(line);
+    if (!trans) return "";
+    if (type === "word" && drawnSyllables(line, "main", splitChar).length === 0) return trans.main.text;
+    const aligned = withAlignedTransliteration(line, splitChar);
+    const pieces = trackPieces(aligned, role === "main" ? "main" : "bg");
+    return pieceOf(pieces, word)?.text ?? "";
+  }, [line, word, type, role, splitChar]);
 
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
@@ -48,8 +58,7 @@ const WordEditOverlay: React.FC<WordEditOverlayProps> = ({ lineId, wordIndex, ty
     const container = scrollContainerRef.current;
     if (!container || !word) return;
 
-    const key = `${lineId}-${type}-${wordIndex}`;
-
+    const key = wordBlockId(lineId, type, wordIndex);
     const zoom = useTimelineStore.getState().zoom;
     const expectedLeft = word.begin * zoom;
 
@@ -90,53 +99,30 @@ const WordEditOverlay: React.FC<WordEditOverlayProps> = ({ lineId, wordIndex, ty
   }, [isPlaced, textVariant]);
 
   const handleCommit = useCallback(() => {
-    if (!rawLine || !line || !wordsArray || !word) return;
-    const wordValue = inputRef.current?.value.trim() ?? word.text.trimEnd();
+    if (!line || !word) return;
+    const wordValue = inputRef.current?.value.trim() ?? word.text;
     const transValue = transliterationInputRef.current?.value.trim() ?? initialTransliteration;
 
-    const wordChanged = textVariant !== "transliteration" && wordValue.length > 0 && wordValue !== word.text.trimEnd();
+    const wordChanged = textVariant !== "transliteration" && wordValue.length > 0 && wordValue !== word.text;
     const transChanged =
       textVariant !== "original" && transValue.length > 0 && transValue !== initialTransliteration.trim();
 
     if (wordChanged || transChanged) {
+      const store = useProjectStore.getState();
       if (wordChanged) {
-        const updatedWords = [...wordsArray];
-        const hadTrailingSpace = word.text.endsWith(" ");
-        updatedWords[wordIndex] = { ...word, text: hadTrailingSpace ? `${wordValue} ` : wordValue };
-        const wordPatch =
-          type === "word" ? effectiveWordTextEdit(line, updatedWords) : manualBackgroundWordEdit(updatedWords);
-        if (!transChanged) {
-          updateLineWithHistory(lineId, wordPatch);
-        } else {
-          const targetLine = reconcileLine({ ...rawLine, ...wordPatch });
-          const transPatch = wordTransliterationEdit(targetLine, wordIndex, type, transValue, sourceLanguage);
-          updateLineWithHistory(
-            lineId,
-            type === "word" && !targetLine.words?.length
-              ? { text: wordValue, transliteration: transPatch.transliteration }
-              : transPatch,
-          );
+        store.commit(typeWordText(addressOf(line, type, word), wordValue));
+      }
+      if (transChanged) {
+        const targetLine = wordChanged ? useProjectStore.getState().lines.find((l) => l.id === lineId) : line;
+        if (targetLine) {
+          const patch = wordTransliterationEdit(targetLine, word.id, type, transValue, splitChar, sourceLanguage);
+          store.commit(setLanguageFields(lineId, patch));
         }
-      } else {
-        updateLineWithHistory(lineId, wordTransliterationEdit(rawLine, wordIndex, type, transValue, sourceLanguage));
       }
       noteGuideSignal("timeline.editText");
     }
     clearEditingWord();
-  }, [
-    rawLine,
-    line,
-    wordsArray,
-    word,
-    wordIndex,
-    type,
-    lineId,
-    textVariant,
-    initialTransliteration,
-    sourceLanguage,
-    updateLineWithHistory,
-    clearEditingWord,
-  ]);
+  }, [line, word, type, lineId, textVariant, initialTransliteration, splitChar, sourceLanguage, clearEditingWord]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -179,7 +165,7 @@ const WordEditOverlay: React.FC<WordEditOverlayProps> = ({ lineId, wordIndex, ty
             ref={inputRef}
             type="text"
             aria-label="Edit word"
-            defaultValue={word.text.trimEnd()}
+            defaultValue={word.text}
             onKeyDown={handleKeyDown}
             className={inputClass}
           />

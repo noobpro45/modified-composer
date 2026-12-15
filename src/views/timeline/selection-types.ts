@@ -1,5 +1,6 @@
-import type { LyricLine } from "@/domain/line/model";
-import type { WordTiming } from "@/domain/word/timing";
+import type { LanguagePiece } from "@braccato/insync/language";
+import type { LyricLine } from "@braccato/insync/line";
+import type { WordTiming } from "@braccato/insync/word-timing";
 
 // -- Types ---------------------------------------------------------------------
 
@@ -7,6 +8,7 @@ interface ClipboardEntry {
   word: WordTiming;
   lineOffset: number;
   trackType: "word" | "bg";
+  piece?: LanguagePiece;
 }
 
 interface ClipboardData {
@@ -22,4 +24,4 @@ type PasteMode = { status: "idle" } | { status: "preview"; clipboard: ClipboardD
 
 // -- Exports -------------------------------------------------------------------
 
-export type { ClipboardEntry, ClipboardData, PasteMode };
+export type { ClipboardData, ClipboardEntry, PasteMode };

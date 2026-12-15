@@ -1,12 +1,12 @@
-import type { AlignmentReview } from "@/domain/alignment/review-state";
-import type { LyricLine } from "@/domain/line/model";
-import { fullySyncedLineCount, isSyncableLine, type SyncGap, syncGaps } from "@/domain/line/sync-progress";
-import { type ZeroLengthWordIssue, zeroLengthWordIssues } from "@/domain/line/zero-length-words";
+import type { LyricLine } from "@braccato/insync/line";
+import { fullySyncedLineCount, isSyncableLine, type SyncGap, syncGaps } from "@braccato/insync/line-sync-progress";
+import { type ZeroLengthWordIssue, zeroLengthWordIssues } from "@braccato/insync/line-zero-length-words";
+import { normalizeLanguageTag } from "@braccato/insync/project-language";
 import { namedArtists } from "@/domain/project/display-title";
-import { normalizeLanguageTag } from "@/domain/project/language";
-import { type UnisonTtmlProblem, precheckUnisonTtml } from "@/domain/unison/ttml-precheck";
+import { precheckUnisonTtml, type UnisonTtmlProblem } from "@/domain/unison/ttml-precheck";
 import { isValidIsrc } from "@/utils/isrc";
 import { validateTtml } from "@/utils/lyrics-parsers/validate-ttml";
+import { getSplitCharacter } from "@/utils/split-character";
 
 // -- Types ---------------------------------------------------------------------
 
@@ -32,7 +32,7 @@ interface SubmitCheckInput {
   title: string;
   artists: readonly string[];
   lines: readonly LyricLine[];
-  alignmentTier: AlignmentReview["tier"];
+  alignmentReady: boolean;
   content: string;
   contentIsEdited: boolean;
   isrc: string | undefined;
@@ -95,15 +95,15 @@ function songCheck({ title, artists }: SubmitCheckInput): SubmitCheck {
 }
 
 function syncedCheck({ lines }: SubmitCheckInput): SubmitCheck {
-  const gaps = syncGaps(lines);
-  const lineCount = lines.filter(isSyncableLine).length;
-  const syncedLineCount = fullySyncedLineCount(lines);
+  const gaps = syncGaps(lines, getSplitCharacter());
+  const lineCount = lines.filter((value) => isSyncableLine(value, getSplitCharacter())).length;
+  const syncedLineCount = fullySyncedLineCount(lines, getSplitCharacter());
   if (lineCount > 0 && gaps.length === 0) return { id: "synced", status: "pass", syncedLineCount, lineCount };
   return { id: "synced", status: "fail", syncedLineCount, lineCount, fix: { kind: "lines", issues: gaps } };
 }
 
-function alignmentCheck({ alignmentTier }: SubmitCheckInput): SubmitCheck {
-  if (alignmentTier !== "untouched") return { id: "alignment", status: "pass" };
+function alignmentCheck({ alignmentReady }: SubmitCheckInput): SubmitCheck {
+  if (alignmentReady) return { id: "alignment", status: "pass" };
   return { id: "alignment", status: "fail", fix: { kind: "action", action: "review-alignment" } };
 }
 
@@ -116,7 +116,8 @@ function ttmlProblem({ content, contentIsEdited }: SubmitCheckInput): TtmlCheckP
 function ttmlFix(problem: TtmlCheckProblem, input: SubmitCheckInput): CheckFix {
   if (input.contentIsEdited) return { kind: "action", action: "regenerate" };
   // Generated word timing comes from the user's own words; other generated format problems are Composer's to fix.
-  if (problem === "zero-length-words") return { kind: "lines", issues: zeroLengthWordIssues(input.lines) };
+  if (problem === "zero-length-words")
+    return { kind: "lines", issues: zeroLengthWordIssues(input.lines, getSplitCharacter()) };
   return { kind: "none" };
 }
 

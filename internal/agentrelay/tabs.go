@@ -10,7 +10,7 @@ import (
 
 const (
 	keepAliveInterval = 20 * time.Second
-	maxPostBytes      = 8 << 20
+	maxPostBytes      = 32 << 20
 )
 
 // TabHandlers serves the endpoints Composer tabs use. AllowedOrigin decides

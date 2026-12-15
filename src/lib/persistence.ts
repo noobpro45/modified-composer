@@ -1,21 +1,24 @@
+import type { Agent } from "@braccato/insync/agent";
+import type { LinkGroup } from "@braccato/insync/group";
+import type { LyricLine } from "@braccato/insync/line";
+import type { ProjectMetadata } from "@braccato/insync/metadata";
+import type { Part } from "@braccato/insync/part";
+import type { DocPassthrough } from "@braccato/insync/passthrough";
+import type { MetadataKey } from "@braccato/insync/project-imported-metadata";
+import type { TimingGranularity } from "@braccato/insync/project-timing-granularity";
 import type { Stem } from "@/audio/separation/types";
-import type { Agent } from "@/domain/agent/model";
+import type { AlignedRuns } from "@/domain/alignment/aligned-runs";
 import type { AlignedTimings } from "@/domain/alignment/fingerprint";
 import type { PlayedRange } from "@/domain/alignment/played-ranges";
-import type { LinkGroup } from "@/domain/group/template";
-import type { LyricLine } from "@/domain/line/model";
 import type { SavedAudioSource } from "@/domain/project/audio-source";
-import type { MetadataKey } from "@/domain/project/imported-metadata";
-import type { ProjectMetadata } from "@/domain/project/metadata";
 import type { SyllableSplitDefaults } from "@/domain/project/syllable-split-defaults";
-import type { TimingGranularity } from "@/domain/project/timing-granularity";
 import type { SnapPoint } from "@/domain/snap-point/model";
 import type { BeatGrid } from "@/domain/tempo/beat-grid";
 import { ensureOpenProjectId, findOpenProjectId } from "@/lib/open-project-session";
 import { deleteProjectAudio, saveProjectAudio } from "@/lib/project-audio";
 import type { IndexViewFields } from "@/lib/project-index-write";
 import { saveProjectRecord } from "@/lib/project-repository";
-import { SAVED_PROJECT_VERSION, type SavedProject } from "@/lib/saved-project";
+import { SAVED_PROJECT_VERSION, type SavedProject, savedKeptRoot, savedLines } from "@/lib/saved-project";
 import type { GranularityMode } from "@/stores/project";
 import type { TtmlEditState } from "@/stores/project/types";
 
@@ -26,6 +29,8 @@ interface ProjectSaveInput {
   agents: Agent[];
   lines: LyricLine[];
   groups: LinkGroup[];
+  parts?: readonly Part[];
+  passthrough?: DocPassthrough;
   granularity: GranularityMode;
   exportTiming: TimingGranularity;
   syllableSplitDefaults: SyllableSplitDefaults;
@@ -42,7 +47,12 @@ interface ProjectSaveInput {
   importedMetadataKeys: MetadataKey[];
   ttmlEditState: TtmlEditState;
   alignedTimings: AlignedTimings;
-  alignmentNoticeDismissed: boolean;
+  alignedWith: string[];
+  alignedRuns: AlignedRuns;
+  agentTimings: AlignedTimings;
+  agentModels: string[];
+  reviewFlags: Record<string, string>;
+  timingReviews: AlignedTimings;
   unisonLyricId: string | null;
   playedRanges: PlayedRange[];
 }
@@ -50,20 +60,22 @@ interface ProjectSaveInput {
 // -- Records ------------------------------------------------------------------
 
 function buildSavedProject(input: ProjectSaveInput): SavedProject {
-  const { unisonLyricId, ...fields } = input;
+  const { unisonLyricId, parts, passthrough, ...fields } = input;
   const audioFileName = input.audioSource?.kind === "file" ? input.audioSource.name : undefined;
   return {
     version: SAVED_PROJECT_VERSION,
     savedAt: Date.now(),
     ...fields,
+    lines: savedLines(input.lines),
     audioFileName,
+    ...savedKeptRoot({ parts, passthrough }),
     ...(unisonLyricId ? { unisonLyricId } : {}),
   };
 }
 
 async function saveProjectTo(target: Promise<string>, input: ProjectSaveInput, view?: IndexViewFields): Promise<void> {
   const project = buildSavedProject(input);
-  await saveProjectRecord(await target, project, view);
+  await saveProjectRecord(await target, project, { view, lines: input.lines });
 }
 
 // -- Public API ---------------------------------------------------------------

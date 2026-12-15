@@ -1,9 +1,13 @@
-import { belongsToInstance } from "@/domain/instance/predicates";
-import type { LyricLine } from "@/domain/line/model";
+import { belongsToInstance } from "@braccato/insync/instance-predicates";
+import { pieceOf, trackPieces } from "@braccato/insync/language-pieces";
+import type { LyricLine } from "@braccato/insync/line";
+import { drawnSyllables } from "@braccato/insync/line-drawn-track";
+import { mainTrack, timedSyllables } from "@braccato/insync/line-track";
+import { toast } from "sonner";
 import { getEffectiveKeysArray } from "@/stores/shortcut-bindings";
+import { getSplitCharacter } from "@/utils/split-character";
 import type { ClipboardData, ClipboardEntry } from "@/views/timeline/selection-types";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
-import { toast } from "sonner";
 
 // Builds a ClipboardData payload covering every word and bg word of the
 // (groupId, instanceIdx) instance, then sets it as the active clipboard and
@@ -26,15 +30,14 @@ function copyInstanceToClipboardAndPreview(lines: LyricLine[], groupId: string, 
 
   for (const lineIdx of instanceLineIndices) {
     const line = lines[lineIdx];
-    if (line.words?.length) {
-      for (const word of line.words) {
-        entries.push({ word: { ...word }, lineOffset: lineIdx - minLineIndex, trackType: "word" });
-      }
+    const lineOffset = lineIdx - minLineIndex;
+    for (const word of timedSyllables(mainTrack(line))) {
+      const piece = pieceOf(trackPieces(line, "main"), word);
+      entries.push({ word: { ...word }, lineOffset, trackType: "word", ...(piece && { piece }) });
     }
-    if (line.backgroundWords?.length) {
-      for (const word of line.backgroundWords) {
-        entries.push({ word: { ...word }, lineOffset: lineIdx - minLineIndex, trackType: "bg" });
-      }
+    for (const word of drawnSyllables(line, "bg", getSplitCharacter())) {
+      const piece = pieceOf(trackPieces(line, "bg"), word);
+      entries.push({ word: { ...word }, lineOffset, trackType: "bg", ...(piece && { piece }) });
     }
   }
 

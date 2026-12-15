@@ -1,5 +1,5 @@
+import type { LyricLine } from "@braccato/insync/line";
 import type { LanguageProviderMode } from "@/domain/language/ai-providers";
-import type { LyricLine } from "@/domain/line/model";
 import { aiLanguageProvider } from "@/services/ai-language-provider";
 import { googleLanguageProvider } from "@/services/google-language-provider";
 import { useSettingsStore } from "@/stores/settings";
@@ -91,5 +91,5 @@ async function requestLanguageGeneration(
 
 // -- Exports ------------------------------------------------------------------
 
-export { requestLanguageGeneration };
 export type { LanguageGenerationResult };
+export { requestLanguageGeneration };

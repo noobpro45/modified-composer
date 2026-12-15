@@ -1,10 +1,10 @@
+import { skippedLinesMessage } from "@braccato/insync/parse-result";
+import { pluralize } from "@braccato/insync/pluralize";
 import { toast } from "sonner";
 import type { SuggestionDecider } from "@/lib/unison/api-types";
 import { isUnisonNotFound, isUnisonSessionEnded, UnisonError } from "@/lib/unison/client";
 import { useProjectStore } from "@/stores/project";
 import { settingEntry } from "@/stores/settings-catalog";
-import { skippedLinesMessage } from "@/utils/lyrics-parsers/shared";
-import { pluralize } from "@/utils/pluralize";
 import { sentDetail } from "@/utils/unison-suggest-copy";
 
 // -- Types --------------------------------------------------------------------

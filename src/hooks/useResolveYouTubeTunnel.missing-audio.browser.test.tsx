@@ -1,11 +1,15 @@
+import { mainBounds } from "@braccato/insync/line-bounds";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderHook } from "vitest-browser-react";
 import { useLoadYouTubeSource } from "@/hooks/useLoadYouTubeSource";
 import { usePersistence } from "@/hooks/usePersistence";
 import { useResolveYouTubeTunnel } from "@/hooks/useResolveYouTubeTunnel";
 import { flushPendingSave } from "@/lib/persistence-debounce";
 import { getPersistenceSettled } from "@/lib/persistence-settled";
 import { loadProjectAudio } from "@/lib/project-audio";
-import { awaitInFlightSaves } from "@/lib/save-status";
 import { loadProjectRecord } from "@/lib/project-storage";
+import { awaitInFlightSaves } from "@/lib/save-status";
+import { savedLines } from "@/lib/saved-project";
 import { useAudioStore } from "@/stores/audio";
 import { useProjectStore } from "@/stores/project";
 import { useSettingsStore } from "@/stores/settings";
@@ -16,8 +20,6 @@ import { type FakeBridge, installFakeBridge } from "@/test/fake-bridge";
 import { seedStoredProject, songTitled } from "@/test/projects";
 import { render } from "@/test/render";
 import { DEFAULT_BRIDGE_URL } from "@/utils/composer-bridge-url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook } from "vitest-browser-react";
 
 // -- Constants ----------------------------------------------------------------
 
@@ -122,14 +124,14 @@ describe("an old YouTube project whose MP3 audio arrives", () => {
     let beginWhenPublished: number | undefined;
     const unsubscribe = useAudioStore.subscribe((state) => {
       if (beginWhenPublished !== undefined || state.source?.type !== "youtube" || !state.source.file) return;
-      beginWhenPublished = (useProjectStore.getState().lines[0] as { begin: number }).begin;
+      beginWhenPublished = mainBounds(useProjectStore.getState().lines[0])!.begin;
     });
     await seedStoredProject("p", {
       open: true,
       project: {
         ...songTitled("Song"),
         audioSource: { kind: "youtube", videoId: VIDEO_ID },
-        lines: [createLine({ text: "Waiting in a car", begin: 1, end: 2 })],
+        lines: savedLines([createLine({ text: "Waiting in a car", begin: 1, end: 2 })]),
         primingStripped: true,
         primingCorrected: false,
       },

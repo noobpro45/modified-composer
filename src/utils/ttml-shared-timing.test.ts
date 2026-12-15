@@ -1,15 +1,16 @@
-import type { Agent } from "@/domain/agent/model";
-import type { ProjectMetadata } from "@/domain/project/metadata";
+import type { Agent } from "@braccato/insync/agent";
+import type { ProjectMetadata } from "@braccato/insync/metadata";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
+import { generateTTML } from "@braccato/insync/ttml/write";
+import { describe, expect, it } from "vitest";
 import { createGroup } from "@/test/factories";
 import { parseLyricsFile } from "@/utils/lyrics-parsers";
-import { generateTTML } from "@/utils/ttml";
-import { describe, expect, it } from "vitest";
 
 const metadata: ProjectMetadata = { title: "Test", artists: [], album: "", duration: 60 };
 const agents: Agent[] = [{ id: "v1", type: "person", name: "Lead" }];
 
 function exportGroups(groups: ReturnType<typeof createGroup>[]) {
-  return generateTTML({ metadata, agents, lines: [], groups });
+  return generateTTML({ metadata, agents, lines: [], groups, splitChar: DEFAULT_SPLIT_CHARACTER });
 }
 
 describe("ttml · shared group timing", () => {

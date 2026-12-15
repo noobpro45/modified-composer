@@ -1,15 +1,18 @@
+import { getAgentColor } from "@braccato/insync/agent-colors";
+import type { Syllable } from "@braccato/insync/line";
+import { splitIntoWords } from "@braccato/insync/lyric-words";
+import { withoutSplitCharacter } from "@braccato/insync/split-character-text";
+import { computeSyllableGroups } from "@braccato/insync/word-syllable-groups";
+import type { WordTiming } from "@braccato/insync/word-timing";
 import { IconLink } from "@tabler/icons-react";
 import { memo, useMemo } from "react";
-import { getAgentColor } from "@/domain/agent/colors";
-import { computeSyllableGroups } from "@/domain/word/syllable-groups";
-import type { WordTiming } from "@/domain/word/timing";
 import { useSettingsStore } from "@/stores/settings";
 import { cn } from "@/utils/cn";
-import { withoutSplitCharacter } from "@/utils/split-character";
-import { splitIntoWords } from "@/utils/sync-helpers";
+import { getSplitCharacter } from "@/utils/split-character";
 import { focusedControlOwnsKey } from "@/utils/typing-target";
 import { SyllableGroup } from "@/views/sync/syllable-group";
 import { TimeNudgeInput } from "@/views/sync/time-nudge-input";
+import type { SyllableSplitHandler } from "@/views/sync/use-syllable-splitter-state";
 import { type WordHandlers, WordRenderer } from "@/views/sync/word-renderer";
 
 // -- Interfaces ---------------------------------------------------------------
@@ -39,7 +42,9 @@ interface ScrollableLineProps {
   displayBackgroundText?: string;
   displayBackgroundWordTexts?: string[];
   backgroundWords?: WordTiming[];
+  untimedBackgroundWords?: readonly Syllable[];
   words?: WordTiming[];
+  untimedWords?: readonly Syllable[];
   lineBegin?: number;
   lineEnd?: number;
   lineSynced?: boolean;
@@ -57,7 +62,7 @@ interface ScrollableLineProps {
   onSetWordEndTime?: (wordIndex: number, newEnd: number) => void;
   onNudgeLine?: (delta: number) => void;
   onSetLineTime?: (newBegin: number) => void;
-  onSplitWord?: (wordIndex: number, newWords: WordTiming[]) => void;
+  onSplitWord?: SyllableSplitHandler;
   onNudgeBgWord?: (wordIndex: number, delta: number) => void;
   onSetBgWordTime?: (wordIndex: number, newBegin: number) => void;
   onNudgeBgWordEnd?: (wordIndex: number, delta: number) => void;
@@ -83,7 +88,9 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
   displayBackgroundText,
   displayBackgroundWordTexts,
   backgroundWords,
+  untimedBackgroundWords,
   words,
+  untimedWords,
   lineBegin,
   lineEnd,
   lineSynced,
@@ -110,20 +117,31 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies: splitIntoWords splits by the split character
   const wordTexts = useMemo(
     () =>
-      (showBoth ? undefined : displayWordTexts) ?? (words?.length ? words.map((w) => w.text) : splitIntoWords(text)),
-    [displayWordTexts, showBoth, text, words, splitCharacter],
+      (showBoth ? undefined : displayWordTexts) ??
+      (words?.length
+        ? [...words, ...(untimedWords ?? [])].map((w) => w.text + w.sep)
+        : splitIntoWords(text, getSplitCharacter())),
+    [displayWordTexts, showBoth, text, words, untimedWords, splitCharacter],
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: splitIntoWords splits by the split character
-  const bgWordTexts = useMemo(
-    () =>
-      (showBoth ? undefined : displayBackgroundWordTexts) ??
-      (backgroundWords?.length
-        ? backgroundWords.map((w) => w.text)
-        : (showBoth ? backgroundText : (displayBackgroundText ?? backgroundText))
-          ? splitIntoWords((showBoth ? backgroundText : (displayBackgroundText ?? backgroundText)) ?? "")
-          : []),
-    [backgroundText, backgroundWords, displayBackgroundText, displayBackgroundWordTexts, showBoth, splitCharacter],
-  );
+  const drawsLine = granularity === "line" || lineSynced;
+  const bgWordTexts = useMemo(() => {
+    if (displayBackgroundWordTexts) return displayBackgroundWordTexts;
+    if (backgroundWords?.length) {
+      return [...backgroundWords, ...(untimedBackgroundWords ?? [])].map((w) => w.text + w.sep);
+    }
+    const shownBackground = displayBackgroundText ?? backgroundText;
+    if (!shownBackground) return [];
+    const drawnBackground = drawsLine ? withoutSplitCharacter(shownBackground, splitCharacter) : shownBackground;
+    return splitIntoWords(drawnBackground, getSplitCharacter());
+  }, [
+    backgroundText,
+    backgroundWords,
+    untimedBackgroundWords,
+    displayBackgroundText,
+    displayBackgroundWordTexts,
+    drawsLine,
+    splitCharacter,
+  ]);
 
   const renderLineContent = () => {
     const originalText = withoutSplitCharacter(text, splitCharacter);
@@ -227,7 +245,7 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
           key={`${lineNumber}-${prefix}-${idx}`}
           lineId={lineId}
           word={word}
-          transliteration={showBoth ? (transliterations?.[idx] ?? timings?.[idx]?.transliteration) : undefined}
+          transliteration={showBoth ? transliterations?.[idx] : undefined}
           showBoth={showBoth}
           idx={idx}
           timing={timings?.[idx]}
@@ -256,10 +274,7 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
               .map((word) => word.trim())
               .join("-")
           : group.originalWord;
-        const merge =
-          !isBackground && timings?.[group.startIndex]?.syllableGroupId !== undefined
-            ? { lineId, wordIndex: group.startIndex }
-            : undefined;
+        const merge = isBackground ? undefined : { lineId, wordIndex: group.startIndex };
         elements.push(
           <SyllableGroup key={`${lineNumber}-${prefix}-group-${group.startIndex}`} label={label} merge={merge}>
             {texts.slice(group.startIndex, group.endIndex + 1).map((word, j) => {
@@ -269,7 +284,7 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
                   key={`${lineNumber}-${prefix}-${idx}`}
                   lineId={lineId}
                   word={word}
-                  transliteration={showBoth ? (transliterations?.[idx] ?? timings?.[idx]?.transliteration) : undefined}
+                  transliteration={showBoth ? transliterations?.[idx] : undefined}
                   showBoth={showBoth}
                   idx={idx}
                   timing={timings?.[idx]}
@@ -290,7 +305,7 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
             key={`${lineNumber}-${prefix}-${i}`}
             lineId={lineId}
             word={texts[i]}
-            transliteration={showBoth ? (transliterations?.[i] ?? timings?.[i]?.transliteration) : undefined}
+            transliteration={showBoth ? transliterations?.[i] : undefined}
             showBoth={showBoth}
             idx={i}
             timing={timings?.[i]}
@@ -339,7 +354,7 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
       </span>
       <span className="flex flex-1 min-w-0 items-start gap-4 pt-2.5 pb-3 px-5 border-b border-(--divider) transition-colors group-hover/row:bg-(--layer-1)">
         <div className="flex flex-col flex-1 min-w-0 gap-2 text-[17px] font-medium leading-6">
-          {granularity === "line" || lineSynced ? (
+          {drawsLine ? (
             <div className="flex items-center justify-between gap-3">
               {renderLineContent()}
               {lineBegin !== undefined && onNudgeLine && onSetLineTime && (
@@ -363,41 +378,26 @@ const ScrollableLineInner: React.FC<ScrollableLineProps> = ({
                 "main",
                 false,
                 transliterationWordTexts ??
-                  (showBoth && transliterationText ? splitIntoWords(transliterationText) : undefined),
+                  (showBoth && transliterationText ? splitIntoWords(transliterationText, splitCharacter) : undefined),
               )}
             </div>
           )}
-          {bgWordTexts.length > 0 &&
-            (granularity === "line" ? (
-              <div className="flex flex-col items-start leading-tight text-[15px] italic text-(--muted)">
-                <span>
-                  {withoutSplitCharacter(
-                    (showBoth ? backgroundText : (displayBackgroundText ?? backgroundText)) ?? "",
-                    splitCharacter,
-                  )}
-                </span>
-                {showBoth && backgroundTransliterationText && (
-                  <span className="text-xs not-italic text-composer-accent font-mono opacity-90">
-                    {withoutSplitCharacter(backgroundTransliterationText, splitCharacter)}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-x-3.5 gap-y-2 items-end">
-                {renderWordList(
-                  bgWordTexts,
-                  backgroundWords,
-                  bgWordHandlers,
-                  bgSyllableGroups,
-                  "bg",
-                  true,
-                  backgroundTransliterationWordTexts ??
-                    (showBoth && backgroundTransliterationText
-                      ? splitIntoWords(backgroundTransliterationText)
-                      : undefined),
-                )}
-              </div>
-            ))}
+          {bgWordTexts.length > 0 && (
+            <div className="flex flex-wrap gap-x-3.5 gap-y-2 items-end">
+              {renderWordList(
+                bgWordTexts,
+                backgroundWords,
+                bgWordHandlers,
+                bgSyllableGroups,
+                "bg",
+                true,
+                backgroundTransliterationWordTexts ??
+                  (showBoth && backgroundTransliterationText
+                    ? splitIntoWords(backgroundTransliterationText, splitCharacter)
+                    : undefined),
+              )}
+            </div>
+          )}
         </div>
         {linkInfo && (
           <span
@@ -429,12 +429,14 @@ const ScrollableLine = memo(ScrollableLineInner, (prev, next) => {
     prev.displayBackgroundText === next.displayBackgroundText &&
     prev.displayBackgroundWordTexts === next.displayBackgroundWordTexts &&
     prev.backgroundWords === next.backgroundWords &&
+    prev.untimedBackgroundWords === next.untimedBackgroundWords &&
     prev.granularity === next.granularity &&
     prev.editMode === next.editMode &&
     prev.lineBegin === next.lineBegin &&
     prev.lineEnd === next.lineEnd &&
     prev.lineSynced === next.lineSynced &&
     prev.words === next.words &&
+    prev.untimedWords === next.untimedWords &&
     prev.linkInfo?.color === next.linkInfo?.color &&
     prev.linkInfo?.label === next.linkInfo?.label &&
     prev.linkInfo?.ordinal === next.linkInfo?.ordinal &&

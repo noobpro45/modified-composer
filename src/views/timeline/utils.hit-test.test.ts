@@ -1,9 +1,20 @@
+import type { LyricLine } from "@braccato/insync/line";
+import { lineFromFields } from "@braccato/insync/line-from-fields";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
+import type { WordTiming } from "@braccato/insync/word-timing";
 import { describe, expect, it } from "vitest";
-import type { LyricLine } from "@/domain/line/model";
 import { computeRowLayout, getLineAndTrackAtY } from "@/views/timeline/utils";
 
-const line = (id: string, words?: LyricLine["words"]): LyricLine =>
-  ({ id, agentId: "a", text: id, words: words ?? [{ text: id, begin: 0, end: 1 }] }) as LyricLine;
+const line = (id: string, words?: WordTiming[] | undefined): LyricLine =>
+  lineFromFields(
+    {
+      id,
+      agentId: "a",
+      text: id,
+      words: words ?? [{ id: `${id}-w`, text: id, sep: "", joinsNext: false, begin: 0, end: 1 }],
+    },
+    DEFAULT_SPLIT_CHARACTER,
+  );
 
 describe("getLineAndTrackAtY", () => {
   const layout = computeRowLayout({

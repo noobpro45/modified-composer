@@ -1,10 +1,14 @@
-import { getAgentColor } from "@/domain/agent/colors";
-import { agentDisplayName } from "@/domain/agent/display-name";
-import type { Agent } from "@/domain/agent/model";
-import type { LanguageDisplayLine } from "@/domain/language/display";
-import type { LyricLine } from "@/domain/line/model";
+import type { Agent } from "@braccato/insync/agent";
+import { getAgentColor } from "@braccato/insync/agent-colors";
+import { agentDisplayName } from "@braccato/insync/agent-display-name";
+import { lineTransliteration } from "@braccato/insync/language-line-languages";
+import type { LyricLine } from "@braccato/insync/line";
+import { drawnSyllables } from "@braccato/insync/line-drawn-track";
+import { backgroundText, lineText } from "@braccato/insync/line-text";
+import { mainTrack } from "@braccato/insync/line-track";
+import { splitIntoWords, splitIntoWordsWithMeta } from "@braccato/insync/lyric-words";
+import { getLanguageDisplayLine, type LanguageDisplayLine } from "@/domain/language/display";
 import { getSplitCharacter } from "@/utils/split-character";
-import { splitIntoWords, splitIntoWordsWithMeta } from "@/utils/sync-helpers";
 import type { LaneGroupTag } from "@/views/sync/shared-sync-tags";
 
 // -- Interfaces ---------------------------------------------------------------
@@ -67,7 +71,7 @@ function laneSinger(agentId: string, agents: readonly Agent[]): LaneSinger {
 
 // Syllables split from one word share a run, so the lane spaces words apart and keeps syllables joined.
 function wordRunsOf(text: string, slotCount: number): WordRun[] {
-  const { trailingSpace } = splitIntoWordsWithMeta(text);
+  const { trailingSpace } = splitIntoWordsWithMeta(text, getSplitCharacter());
   const runs: WordRun[] = [];
   let start = 0;
   for (let index = 0; index < slotCount; index++) {
@@ -85,9 +89,19 @@ function lineWords(line: LyricLine, display: LanguageDisplayLine, showBoth?: boo
   if (cached?.display === display && cached.splitCharacter === splitCharacter && cached.showBoth === showBoth) {
     return cached;
   }
-  const originalWordTexts = line.words?.length ? line.words.map((w) => w.text) : splitIntoWords(line.text);
-  const wordTexts = showBoth ? originalWordTexts : (display.wordTexts ?? splitIntoWords(display.text));
-  const words = { display, splitCharacter, showBoth, wordTexts, wordRuns: wordRunsOf(line.text, wordTexts.length) };
+  const originalSyllables = drawnSyllables(line, "main", splitCharacter);
+  const rawLineText = lineText(line, splitCharacter);
+  const originalWordTexts = originalSyllables.length
+    ? originalSyllables.map((w) => w.text + w.sep)
+    : splitIntoWords(rawLineText, splitCharacter);
+  const wordTexts = showBoth ? originalWordTexts : (display.wordTexts ?? splitIntoWords(display.text, splitCharacter));
+  const words = {
+    display,
+    splitCharacter,
+    showBoth,
+    wordTexts,
+    wordRuns: wordRunsOf(rawLineText, wordTexts.length),
+  };
   wordsByLine.set(line, words);
   return words;
 }
@@ -114,27 +128,30 @@ function reusedRow(previous: LaneRow | undefined, next: LaneRow): LaneRow {
 }
 
 function buildLaneRows({ lines, displayLines, agents, groupTags, folded, showBoth }: LaneRowsInput): LaneRow[] {
-  const showsSingers = new Set(lines.map((line) => line.agentId)).size > 1;
+  const splitChar = getSplitCharacter();
+  const showsSingers = new Set(lines.map((line) => mainTrack(line).agentId)).size > 1;
   let previousAgentId: string | null = null;
   return lines.map((line, lineIndex) => {
-    const display = displayLines[lineIndex] ?? line;
+    const display = displayLines[lineIndex] ?? getLanguageDisplayLine(line, "original", splitChar);
     const isFolded = folded.has(line.id);
-    const singerChanged = !isFolded && line.agentId !== previousAgentId;
-    if (!isFolded) previousAgentId = line.agentId;
-    const hasTrans = Boolean(showBoth && line.transliteration);
+    const agentId = mainTrack(line).agentId;
+    const singerChanged = !isFolded && agentId !== previousAgentId;
+    if (!isFolded) previousAgentId = agentId;
+    const trans = lineTransliteration(line);
+    const hasTrans = Boolean(showBoth && trans);
     const { wordTexts, wordRuns } = lineWords(line, display, hasTrans);
     const row = reusedRow(rowByLine.get(line), {
       line,
       lineIndex,
-      text: hasTrans ? line.text : display.text,
+      text: hasTrans ? lineText(line, splitChar) : display.text,
       wordTexts,
       wordRuns,
-      backgroundText: hasTrans ? line.backgroundText : display.backgroundText,
-      transliterationText: line.transliteration?.text,
-      backgroundTransliterationText: line.transliteration?.backgroundText,
+      backgroundText: hasTrans ? backgroundText(line, splitChar) : display.backgroundText,
+      transliterationText: trans?.main.text,
+      backgroundTransliterationText: trans?.bg?.text,
       transliterationWordTexts: display.transliterationWordTexts,
       showBoth: hasTrans,
-      singer: showsSingers && singerChanged ? laneSinger(line.agentId, agents) : undefined,
+      singer: showsSingers && singerChanged ? laneSinger(agentId, agents) : undefined,
       groupTag: groupTags.get(line.id),
       folded: isFolded,
     });

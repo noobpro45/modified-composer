@@ -1,7 +1,9 @@
+import { lineText } from "@braccato/insync/line-text";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useProjectStore } from "@/stores/project";
 import { createLine } from "@/test/factories";
 import { render } from "@/test/render";
+import { getSplitCharacter } from "@/utils/split-character";
 import { EditPanel } from "@/views/edit";
 
 // -- Helpers ------------------------------------------------------------------
@@ -28,12 +30,12 @@ describe("editor undo run finalization lifecycle", () => {
     const textarea = screen.container.querySelector("textarea") as HTMLTextAreaElement;
 
     setTextareaValue(textarea, "Hello world");
-    await expect.poll(() => useProjectStore.getState().lines[0].text).toBe("Hello world");
+    await expect.poll(() => lineText(useProjectStore.getState().lines[0], getSplitCharacter())).toBe("Hello world");
 
     await expect.poll(() => useProjectStore.getState().canUndo(), { timeout: 2000 }).toBe(true);
 
     useProjectStore.getState().undo();
-    await expect.poll(() => useProjectStore.getState().lines[0].text).toBe("Hello");
+    await expect.poll(() => lineText(useProjectStore.getState().lines[0], getSplitCharacter())).toBe("Hello");
     await expect.poll(() => textarea.value).toBe("Hello");
     await expect.poll(() => previewMainTexts(screen.container)).toEqual(["Hello"]);
   });
@@ -44,13 +46,13 @@ describe("editor undo run finalization lifecycle", () => {
     const textarea = screen.container.querySelector("textarea") as HTMLTextAreaElement;
 
     setTextareaValue(textarea, "Hello there");
-    await expect.poll(() => useProjectStore.getState().lines[0].text).toBe("Hello there");
+    await expect.poll(() => lineText(useProjectStore.getState().lines[0], getSplitCharacter())).toBe("Hello there");
 
     await screen.unmount();
 
     expect(useProjectStore.getState().canUndo()).toBe(true);
 
     useProjectStore.getState().undo();
-    expect(useProjectStore.getState().lines[0].text).toBe("Hello");
+    expect(lineText(useProjectStore.getState().lines[0], getSplitCharacter())).toBe("Hello");
   });
 });

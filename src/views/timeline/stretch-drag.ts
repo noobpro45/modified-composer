@@ -1,15 +1,17 @@
-import type { LyricLine } from "@/domain/line/model";
-import { trackWords } from "@/domain/line/tracks";
+import type { LyricLine } from "@braccato/insync/line";
+import { drawnSyllables } from "@braccato/insync/line-drawn-track";
+import { trackRole } from "@braccato/insync/line-track";
 import {
+  deriveBounds,
+  isFiniteWord,
+  resolveStretchTargets,
   STRETCH_EPS,
   type StretchAnchor,
   type StretchClampOptions,
   type StretchSelectionRef,
   type StretchTargets,
-  deriveBounds,
-  isFiniteWord,
-  resolveStretchTargets,
-} from "@/views/timeline/stretch-targets";
+} from "@braccato/insync/selection-stretch-targets";
+import { getSplitCharacter } from "@/utils/split-character";
 import { selectionGripEdges } from "@/views/timeline/stretch-grips";
 
 // -- Types ---------------------------------------------------------------------
@@ -46,7 +48,7 @@ function planStretchDrag(
   drag: StretchDragRef,
   options: StretchClampOptions,
 ): StretchDragPlan | null {
-  const targets = resolveStretchTargets(rawLines, selections);
+  const targets = resolveStretchTargets(rawLines, selections, getSplitCharacter());
   if (!targets) return null;
 
   // Single owner of "what is a grip": the dragged edge must be the selection's
@@ -58,14 +60,16 @@ function planStretchDrag(
   }
 
   const draggedTrack = targets.tracks.get(`${drag.lineId}:${drag.type}`);
-  const draggedWords = draggedTrack ? trackWords(draggedTrack.line, draggedTrack.type) : null;
+  const draggedWords = draggedTrack
+    ? drawnSyllables(draggedTrack.line, trackRole(draggedTrack.type), getSplitCharacter())
+    : null;
   const draggedWord = draggedTrack?.indices.has(drag.wordIndex) ? draggedWords?.[drag.wordIndex] : undefined;
   if (!isFiniteWord(draggedWord)) return null;
 
   const anchor: StretchAnchor = drag.edge === "right" ? "start" : "end";
   const edgeTime = anchor === "start" ? draggedWord.end : draggedWord.begin;
 
-  const bounds = deriveBounds(targets, { ...options, anchor });
+  const bounds = deriveBounds(targets, { ...options, anchor }, getSplitCharacter());
   if (!bounds) return null;
   // Degenerate grip-to-anchor distance (possible only when a line-synced row
   // defines the anchor and both words sit on top of it).

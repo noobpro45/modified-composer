@@ -1,8 +1,9 @@
-import { DEFAULT_AGENTS } from "@/domain/agent/colors";
-import { normalizeLoadedMetadata } from "@/domain/project/normalize-metadata";
-import { createLine } from "@/test/factories";
-import { generateTTML, withoutAudioIdentity } from "@/utils/ttml";
+import { DEFAULT_AGENTS } from "@braccato/insync/agent-colors";
+import { normalizeLoadedMetadata } from "@braccato/insync/project-normalize-metadata";
+import { DEFAULT_SPLIT_CHARACTER } from "@braccato/insync/split-character-text";
+import { generateTTML, withoutAudioIdentity } from "@braccato/insync/ttml/write";
 import { describe, expect, it } from "vitest";
+import { createLine } from "@/test/factories";
 
 // -- Helpers ------------------------------------------------------------------
 
@@ -15,6 +16,7 @@ function exported(duration?: number, youtubeVideoId?: string): string {
     lines: LINES,
     duration,
     youtubeVideoId,
+    splitChar: DEFAULT_SPLIT_CHARACTER,
   });
 }
 

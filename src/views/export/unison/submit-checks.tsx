@@ -1,17 +1,17 @@
+import { formatTime } from "@braccato/insync/format-time";
+import { pluralize } from "@braccato/insync/pluralize";
+import { IconChevronDown, IconCircleCheckFilled, IconCircleXFilled, IconInfoCircleFilled } from "@tabler/icons-react";
 import type { AlignmentReview } from "@/domain/alignment/review-state";
 import type { CheckFix, SubmitCheck, SubmitCheckStatus, TtmlCheckProblem } from "@/domain/unison/submit-checks";
 import { cn } from "@/utils/cn";
-import { formatTime } from "@/utils/format-time";
-import { pluralize } from "@/utils/pluralize";
-import { UNREVIEWED_REASON, UNREVIEWED_TITLE } from "@/views/export/alignment-review-copy";
+import { reviewCopy } from "@/views/export/alignment-review-copy";
 import { type CheckFixActions, CheckFixView } from "@/views/export/unison/check-fix-view";
-import { IconChevronDown, IconCircleCheckFilled, IconCircleXFilled, IconInfoCircleFilled } from "@tabler/icons-react";
 
 // -- Interfaces ----------------------------------------------------------------
 
 interface CheckListProps extends CheckFixActions {
   checks: readonly SubmitCheck[];
-  alignmentTier: AlignmentReview["tier"];
+  review: AlignmentReview;
   isrc: string | undefined;
 }
 
@@ -66,12 +66,9 @@ function checkCopy(check: SubmitCheck, props: CheckListProps): CheckCopy {
         ? { title: `All ${pluralize(check.lineCount, "line")} synced` }
         : { title: `${check.syncedLineCount} of ${pluralize(check.lineCount, "line")} synced` };
     case "alignment":
-      if (check.status === "fail") {
-        return { title: UNREVIEWED_TITLE, detail: UNREVIEWED_REASON };
-      }
+      if (check.status === "fail") return reviewCopy(props.review);
       return {
-        title:
-          props.alignmentTier === "mostly-untouched" ? "Most lines keep Auto-align timing" : "Timing checked by you",
+        title: props.review.playedCount === null ? "Timing checked by you" : "All lines played and timing reviewed",
       };
     case "ttml": {
       if (check.status === "pass") return { title: "TTML is valid for Unison" };

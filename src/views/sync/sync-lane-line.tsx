@@ -1,5 +1,5 @@
+import type { SyncGranularity } from "@braccato/insync/line-sync-progress";
 import { memo } from "react";
-import type { SyncGranularity } from "@/domain/line/sync-progress";
 import { SingerTag } from "@/ui/singer-tag";
 import { cn } from "@/utils/cn";
 import { stripSplitCharacter } from "@/utils/split-character";

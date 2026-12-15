@@ -1,4 +1,4 @@
-import type { ProjectMetadata } from "@/domain/project/metadata";
+import type { ProjectMetadata } from "@braccato/insync/metadata";
 import type { AudioSource } from "@/stores/audio";
 import type { LyricsSearchQuery } from "@/utils/lyrics-search/types";
 

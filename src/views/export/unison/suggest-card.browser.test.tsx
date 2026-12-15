@@ -1,5 +1,8 @@
-import type { UnisonLyric } from "@/lib/unison/api-types";
+import { generateProjectTtml } from "@braccato/insync/ttml/write";
+import { Toaster } from "sonner";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { outgoingTtml } from "@/lib/outgoing-ttml";
+import type { UnisonLyric } from "@/lib/unison/api-types";
 import { UNISON_BASE_URL } from "@/lib/unison/client";
 import type { RevisionPreview, RevisionStatus, RevisionSummary } from "@/lib/unison/revision-types";
 import { type StoredUnisonSession, UNISON_SESSION_STORAGE_KEY } from "@/lib/unison/session";
@@ -8,10 +11,8 @@ import { useProjectStore } from "@/stores/project";
 import { useSettingsStore } from "@/stores/settings";
 import { createLine } from "@/test/factories";
 import { render } from "@/test/render";
-import { generateProjectTtml } from "@/utils/ttml";
+import { getSplitCharacter } from "@/utils/split-character";
 import { ExportPanel } from "@/views/export";
-import { Toaster } from "sonner";
-import { afterEach, describe, expect, it, vi } from "vitest";
 
 // -- Constants ----------------------------------------------------------------
 
@@ -192,7 +193,7 @@ function copiedTtml(): string {
   const project = useProjectStore.getState();
   return outgoingTtml({
     editedContent: null,
-    generatedContent: generateProjectTtml(project, SONG_SECONDS, project.exportTiming, VIDEO_ID),
+    generatedContent: generateProjectTtml(project, SONG_SECONDS, getSplitCharacter(), project.exportTiming, VIDEO_ID),
     duration: SONG_SECONDS,
     exportTiming: project.exportTiming,
     youtubeVideoId: VIDEO_ID,

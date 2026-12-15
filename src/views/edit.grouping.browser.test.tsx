@@ -1,15 +1,15 @@
-import { reconcileLine } from "@/domain/line/model";
+import { lineFromFields } from "@braccato/insync/line-from-fields";
+import { describe, expect, it } from "vitest";
 import { useProjectStore } from "@/stores/project";
 import { installUtilitiesUsedIn } from "@/test/browser-css";
 import { render } from "@/test/render";
-import { EditPanel } from "@/views/edit";
 import { getSplitCharacter } from "@/utils/split-character";
+import { EditPanel } from "@/views/edit";
 import { findRepeatingStandaloneSections } from "@/views/grouping/repeating-sections";
-import { describe, expect, it } from "vitest";
 
 // -- Fixtures -----------------------------------------------------------------
 
-const line = (id: string, text: string) => reconcileLine({ id, text, agentId: "v1" });
+const line = (id: string, text: string) => lineFromFields({ id, text, agentId: "v1" }, getSplitCharacter());
 
 function songWithTwoChoruses() {
   return [

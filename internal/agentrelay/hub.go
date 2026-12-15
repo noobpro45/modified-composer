@@ -25,7 +25,7 @@ import (
 
 const (
 	// DefaultCallTimeout bounds how long a tool call waits for the tab.
-	DefaultCallTimeout = 60 * time.Second
+	DefaultCallTimeout = 120 * time.Second
 	maxSessions        = 32
 	sessionEventBuffer = 16
 )

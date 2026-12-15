@@ -20,8 +20,8 @@ import (
 var supportedProtocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 const serverInstructions = "Composer is a lyrics editor running in the user's browser. " +
-	"Call list_projects to see the projects open in Composer, then get_project and get_lines (withIssues: true) to find the warnings the Languages tab shows. " +
-	"Write with set_transliterations, set_translations and align_transliteration. Each write is one undo step the user can revert in Composer."
+	"Call list_projects to see the projects open in Composer, then use the advertised project, language, and sync tools. " +
+	"Each write is one undo step the user can revert in Composer."
 
 var listProjectsTool = json.RawMessage(`{
   "name": "list_projects",

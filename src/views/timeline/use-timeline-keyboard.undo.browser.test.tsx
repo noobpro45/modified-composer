@@ -1,9 +1,12 @@
+import { pasteLines } from "@braccato/insync/commands/instance-rows";
+import { mainTrack } from "@braccato/insync/line-track";
 import { createRef } from "react";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import { useProjectStore } from "@/stores/project";
 import { useShortcutBindingsStore } from "@/stores/shortcut-bindings";
 import { createLine } from "@/test/factories";
+import { fieldUpdates } from "@/test/field-updates";
 import { isMac } from "@/utils/platform";
 import { useTimelineKeyboard } from "@/views/timeline/use-timeline-keyboard";
 
@@ -24,12 +27,12 @@ async function renderWithTwoAgentChanges(): Promise<void> {
   useProjectStore.setState({ lines: [createLine({ id: "l1", text: "Hello world" })], activeTab: "timeline" });
   const scrollContainerRef = createRef<HTMLDivElement | null>();
   await renderHook(() => useTimelineKeyboard(scrollContainerRef, [], 0));
-  useProjectStore.getState().updateLineWithHistory("l1", { agentId: "v2" });
-  useProjectStore.getState().updateLineWithHistory("l1", { agentId: "v3" });
+  useProjectStore.getState().commit(pasteLines(fieldUpdates([{ id: "l1", updates: { agentId: "v2" } }])));
+  useProjectStore.getState().commit(pasteLines(fieldUpdates([{ id: "l1", updates: { agentId: "v3" } }])));
 }
 
 function agentId(): string | undefined {
-  return useProjectStore.getState().lines[0].agentId;
+  return mainTrack(useProjectStore.getState().lines[0]).agentId;
 }
 
 // -- Tests --------------------------------------------------------------------
