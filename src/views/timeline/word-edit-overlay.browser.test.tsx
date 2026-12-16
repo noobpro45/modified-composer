@@ -155,4 +155,31 @@ describe("WordEditOverlay", () => {
     expect(lineTransliteration(after)?.main.text).toBe("mirai");
     expect(pieceOf(trackPieces(after, "main"), timedSyllables(mainTrack(after))[0])?.text).toBe("mirai");
   });
+
+  it("regression: pre-fills transliteration on a line-synced block", async () => {
+    const splitChar = getSplitCharacter();
+    const line = lineFromFields(
+      {
+        id: "line-synced-translit",
+        agentId: "v1",
+        text: "この人生",
+        begin: 0,
+        end: 2,
+        languages: {
+          transliteration: {
+            language: "ja-Latn",
+            origin: "google",
+            sourceFingerprint: "fp",
+            main: { text: "kono jinsei" },
+          },
+        },
+      },
+      splitChar,
+    );
+    useProjectStore.setState({ lines: [line] });
+    useTimelineStore.setState({ zoom: 100, textVariant: "both" });
+    const screen = await render(<PositionedHarness lineId={line.id} wordKey={`${line.id}-word-0`} />);
+
+    await expect.element(screen.getByRole("textbox", { name: "Edit transliteration" })).toHaveValue("kono jinsei");
+  });
 });

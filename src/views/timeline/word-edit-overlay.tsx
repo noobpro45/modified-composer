@@ -4,7 +4,7 @@ import { withAlignedTransliteration } from "@braccato/insync/language-align";
 import { lineTransliteration } from "@braccato/insync/language-line-languages";
 import { pieceOf, trackPieces } from "@braccato/insync/language-pieces";
 import { drawnSyllables } from "@braccato/insync/line-drawn-track";
-import { trackRole } from "@braccato/insync/line-track";
+import { backgroundTrack, mainTrack, timedSyllables, trackRole } from "@braccato/insync/line-track";
 import { addressOf } from "@braccato/insync/selection-resolve";
 import { FloatingPortal } from "@floating-ui/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -46,7 +46,8 @@ const WordEditOverlay: React.FC<WordEditOverlayProps> = ({ lineId, syllableId, t
     if (!line || !word) return "";
     const trans = lineTransliteration(line);
     if (!trans) return "";
-    if (type === "word" && drawnSyllables(line, "main", splitChar).length === 0) return trans.main.text;
+    if (type === "word" && timedSyllables(mainTrack(line)).length === 0) return trans.main.text;
+    if (type === "bg" && timedSyllables(backgroundTrack(line)).length === 0) return trans.bg?.text ?? "";
     const aligned = withAlignedTransliteration(line, splitChar);
     const pieces = trackPieces(aligned, role === "main" ? "main" : "bg");
     return pieceOf(pieces, word)?.text ?? "";

@@ -1,6 +1,5 @@
 import type { TimeRange } from "@braccato/insync/group-shared-timing";
 import type { LanguagePiece } from "@braccato/insync/language";
-import { withAddedPieces } from "@braccato/insync/language-pieces";
 import type { LineTrack, LyricLine } from "@braccato/insync/line";
 import { drawnSyllables } from "@braccato/insync/line-drawn-track";
 import { manualBackgroundWordEdit } from "@braccato/insync/line-lane-word-edits";
@@ -24,6 +23,7 @@ import { mergeWordsIntoTrack } from "@braccato/insync/word-merge-track";
 import { boundsOverlap } from "@braccato/insync/word-overlap";
 import type { WordTiming } from "@braccato/insync/word-timing";
 import { getSplitCharacter } from "@/utils/split-character";
+import { pasteLanguages } from "@/views/timeline/paste-languages";
 import type { ClipboardData, ClipboardEntry } from "@/views/timeline/selection-types";
 
 // -- Types --------------------------------------------------------------------
@@ -133,7 +133,10 @@ function applyPasteToLines({ lines, clipboard, targetLineIndex, timeDelta, range
       );
     }
 
-    const languages = withAddedPieces(withAddedPieces(line.languages, "main", mainPieces), "bg", bgPieces);
+    const splitChar = getSplitCharacter();
+    const updatedLine = { ...line, ...lineUpdates };
+    const sourceLangs = clipboard.lineLanguages?.[entries[0].lineOffset];
+    const languages = pasteLanguages(updatedLine, mainPieces, bgPieces, sourceLangs, splitChar);
     if (languages !== line.languages) lineUpdates.languages = languages;
 
     updates.push({ id: line.id, updates: lineUpdates });

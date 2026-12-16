@@ -1,3 +1,4 @@
+import { lineTransliteration } from "@braccato/insync/language-line-languages";
 import { languageSide, pieceOf } from "@braccato/insync/language-pieces";
 import type { LyricLine } from "@braccato/insync/line";
 import { drawnPieces, drawnSyllables } from "@braccato/insync/line-drawn-track";
@@ -11,7 +12,7 @@ import { getSplitCharacter } from "@/utils/split-character";
 import { buildCandidateLines } from "@/views/timeline/build-candidate-lines";
 import { deleteSelectedWords } from "@/views/timeline/delete-selected-words";
 import { selectedBannerInstance } from "@/views/timeline/selected-banner";
-import type { ClipboardData, ClipboardEntry } from "@/views/timeline/selection-types";
+import type { ClipboardData, ClipboardEntry, ClipboardLineLanguages } from "@/views/timeline/selection-types";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
 
 // -- Hook ---------------------------------------------------------------------
@@ -22,8 +23,10 @@ function useTimelineClipboard(lines: readonly LyricLine[]) {
     const resolved = resolveAddresses(lines, selectedWords, getSplitCharacter());
     if (resolved.length === 0) return;
 
+    const splitChar = getSplitCharacter();
     const minLineIndex = Math.min(...resolved.map((w) => w.lineIndex));
     const entries: ClipboardEntry[] = [];
+    const lineLanguages: Record<number, ClipboardLineLanguages> = {};
 
     const copiedByTrack = new Map<string, Set<number>>();
     for (const w of resolved) {
@@ -33,13 +36,30 @@ function useTimelineClipboard(lines: readonly LyricLine[]) {
     for (const sel of resolved) {
       const line = lines[sel.lineIndex];
       if (!line) continue;
-      const wordsArray = drawnSyllables(line, trackRole(sel.type), getSplitCharacter());
+      const wordsArray = drawnSyllables(line, trackRole(sel.type), splitChar);
       if (!wordsArray?.[sel.wordIndex]) continue;
 
-      const piece = pieceOf(drawnPieces(line, languageSide(sel.type), getSplitCharacter()), wordsArray[sel.wordIndex]);
+      const lineOffset = sel.lineIndex - minLineIndex;
+      if (!(lineOffset in lineLanguages)) {
+        const translit = lineTransliteration(line);
+        const translations = line.languages?.translations;
+        if (translit || (translations && Object.keys(translations).length > 0)) {
+          const totalMain = drawnSyllables(line, "main", splitChar).length;
+          const totalBg = drawnSyllables(line, "bg", splitChar).length;
+          const copiedMain = copiedByTrack.get(`${sel.lineIndex}:word`)?.size ?? 0;
+          const copiedBg = copiedByTrack.get(`${sel.lineIndex}:bg`)?.size ?? 0;
+          lineLanguages[lineOffset] = {
+            ...(translit && { transliteration: { language: translit.language, origin: translit.origin } }),
+            ...(translations && Object.keys(translations).length > 0 && { translations }),
+            wholeLine: copiedMain === totalMain && copiedBg === totalBg,
+          };
+        }
+      }
+
+      const piece = pieceOf(drawnPieces(line, languageSide(sel.type), splitChar), wordsArray[sel.wordIndex]);
       entries.push({
         word: copiedSyllable(wordsArray, sel.wordIndex, copiedByTrack.get(`${sel.lineIndex}:${sel.type}`) ?? new Set()),
-        lineOffset: sel.lineIndex - minLineIndex,
+        lineOffset,
         trackType: sel.type,
         ...(piece && { piece }),
       });
@@ -49,7 +69,10 @@ function useTimelineClipboard(lines: readonly LyricLine[]) {
 
     entries.sort((a, b) => a.lineOffset - b.lineOffset || a.word.begin - b.word.begin);
 
-    const clipboard: ClipboardData = { entries };
+    const clipboard: ClipboardData = {
+      entries,
+      ...(Object.keys(lineLanguages).length > 0 && { lineLanguages }),
+    };
     const sourceInstance = selectedBannerInstance(lines, selectedWords);
     if (sourceInstance) {
       clipboard.sourceInstance = sourceInstance;

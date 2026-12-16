@@ -38,18 +38,18 @@ const SETTINGS_CATALOG = {
   ...SPECTRUM_CATALOG_ENTRIES,
   ...STORAGE_CATALOG_ENTRIES,
   ...MODELS_CATALOG_ENTRIES,
+  youtubeBridge: {
+    section: "bridge",
+    label: "Composer Bridge for YouTube",
+    description: "Route YouTube imports through a small local binary running on your machine instead of Cobalt.",
+    keywords: ["bridge", "yt-dlp", "local"],
+    readOn: (state: SettingsState) => state.experiments.youtubeBridge,
+  },
   previewRenderer: {
     section: "advanced",
     label: "Preview renderer",
     description: "Which engine renders synced lyrics in the Preview tab and the Timeline preview.",
     settingKey: "previewRenderer",
-  },
-  youtubeBridge: {
-    section: "advanced",
-    label: "Composer Bridge for YouTube",
-    description: "Route YouTube imports through a small local binary running on your machine instead of Cobalt.",
-    keywords: ["bridge", "yt-dlp", "local"],
-    readOn: (state: SettingsState) => state.experiments.youtubeBridge,
   },
   mcpAccess: {
     section: "advanced",

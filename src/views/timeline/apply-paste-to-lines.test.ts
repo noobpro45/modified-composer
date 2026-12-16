@@ -53,7 +53,37 @@ describe("applyPasteToLines", () => {
       const [word] = roleWords(updatedLine(updates?.[0].updates), "main") ?? [];
       expect(pieceOf(updates?.[0].updates.languages?.transliteration?.main.pieces, word)).toEqual({ text: "umi" });
       const [plainWord] = roleWords(updatedLine(updates?.[1].updates), "main") ?? [];
-      expect(pieceOf(updates?.[1].updates.languages?.heldReadings?.main, plainWord)).toEqual({ text: "umi" });
+      expect(pieceOf(updates?.[1].updates.languages?.transliteration?.main.pieces, plainWord)).toEqual({ text: "umi" });
+      expect(updates?.[1].updates.languages?.transliteration?.main.text).toBe("umi");
+    });
+
+    it("copies translations onto target lines", () => {
+      const plain = line("l1", [], "");
+      const clipboard: ClipboardData = {
+        entries: [
+          {
+            word: { id: "w1", text: "海", sep: "", begin: 1, end: 1.5, joinsNext: false },
+            lineOffset: 0,
+            trackType: "word",
+          },
+        ],
+        lineLanguages: {
+          0: {
+            wholeLine: true,
+            translations: {
+              id: { language: "id", origin: "manual", sourceFingerprint: "old", main: { text: "Laut" } },
+            },
+          },
+        },
+      };
+      const updates = applyPasteToLines({
+        lines: [plain],
+        clipboard,
+        targetLineIndex: 0,
+        timeDelta: 0,
+        rangeOf: wholeSong(10),
+      });
+      expect(updates?.[0].updates.languages?.translations?.id?.main.text).toBe("Laut");
     });
 
     it("re-derives main text from the new words after pasting onto an existing line", () => {
