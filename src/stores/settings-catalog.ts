@@ -19,6 +19,7 @@ type SettingsSectionId =
   | "spectrum"
   | "storage"
   | "models"
+  | "bridge"
   | "advanced";
 
 interface SettingsSection {
@@ -82,6 +83,7 @@ const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "spectrum", label: "Spectrum" },
   { id: "storage", label: "Save & Storage", heading: "System" },
   { id: "models", label: "Models" },
+  { id: "bridge", label: "Bridge" },
   { id: "advanced", label: "Advanced" },
 ];
 

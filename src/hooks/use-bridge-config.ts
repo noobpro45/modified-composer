@@ -1,18 +1,26 @@
-import { openExternalUrl } from "@/lib/open-external-url";
 import {
   BridgeStatus,
+  BridgeVersion,
   CookiesState,
   ForceYtdlpUpdate,
   GetConfig,
+  LibrarySize,
   OpenLogFile,
+  OpenLogFolder,
   RemoveCookies,
   SaveConfig,
+  SetCookiesEnabled,
+  SetPreferPremiumAudio,
   ShowDirectoryDialog,
   StartServer,
   StopServer,
+  SupportsAutostart,
+  ThumbCacheSize,
   UploadCookies,
+  VerifyCookies,
+  YtdlpVersion,
 } from "@/wailsjs/go/app/App";
-import type { app, config } from "@/wailsjs/go/models";
+import type { app, config, ytdlp } from "@/wailsjs/go/models";
 import { isDesktop } from "@/utils/platform";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -26,12 +34,21 @@ interface UseBridgeConfigResult {
   saveStatus: SaveStatus;
   serverStatus: string;
   cookiesStatus: app.CookiesStatus | null;
+  bridgeVersion: string;
+  ytdlpVersion: string;
+  autostartSupported: boolean;
+  librarySize: number | null;
+  thumbCacheSize: number | null;
   update<K extends keyof config.Config>(key: K, value: config.Config[K]): void;
   toggleServer(): Promise<void>;
-  chooseDownloadDir(): Promise<void>;
+  chooseDir(key: "download_dir" | "data_dir"): Promise<void>;
   uploadCookies(content: string): Promise<void>;
   removeCookies(): Promise<void>;
+  setCookiesEnabled(enabled: boolean): Promise<void>;
+  setPreferPremiumAudio(enabled: boolean): Promise<void>;
+  verifyCookies(): Promise<ytdlp.VerifyResult | null>;
   openLogFile(): Promise<void>;
+  openLogFolder(): Promise<void>;
   forceUpdateYtdlp(): Promise<string>;
 }
 
@@ -40,6 +57,11 @@ export function useBridgeConfig(): UseBridgeConfigResult {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [serverStatus, setServerStatus] = useState<string>("unknown");
   const [cookiesStatus, setCookiesStatus] = useState<app.CookiesStatus | null>(null);
+  const [bridgeVersion, setBridgeVersion] = useState("");
+  const [ytdlpVersion, setYtdlpVersion] = useState("");
+  const [autostartSupported, setAutostartSupported] = useState(true);
+  const [librarySize, setLibrarySize] = useState<number | null>(null);
+  const [thumbCacheSize, setThumbCacheSize] = useState<number | null>(null);
 
   const cfgRef = useRef<config.Config | null>(null);
   const timeoutRef = useRef<number | null>(null);
@@ -62,6 +84,7 @@ export function useBridgeConfig(): UseBridgeConfigResult {
 
     let cancelled = false;
     let timerId: number | null = null;
+    let unlisten: (() => void) | undefined;
 
     const init = () => {
       if (cancelled) return;
@@ -80,12 +103,27 @@ export function useBridgeConfig(): UseBridgeConfigResult {
           if (!cancelled) console.error("GetConfig failed", err);
         });
 
+      BridgeVersion()
+        .then((v) => !cancelled && setBridgeVersion(v))
+        .catch((err) => console.error("BridgeVersion failed", err));
+      YtdlpVersion()
+        .then((v) => !cancelled && setYtdlpVersion(v))
+        .catch((err) => console.error("YtdlpVersion failed", err));
+      SupportsAutostart()
+        .then((v) => !cancelled && setAutostartSupported(v))
+        .catch((err) => console.error("SupportsAutostart failed", err));
+      LibrarySize()
+        .then((v) => !cancelled && setLibrarySize(v))
+        .catch((err) => console.error("LibrarySize failed", err));
+      ThumbCacheSize()
+        .then((v) => !cancelled && setThumbCacheSize(v))
+        .catch((err) => console.error("ThumbCacheSize failed", err));
+
       refreshStatus();
 
-      // Listen for live status events emitted from Wails backend
       const events = window.runtime?.EventsOn;
       if (events) {
-        events("bridge:status", () => {
+        unlisten = events("bridge:status", () => {
           if (!cancelled) refreshStatus();
         });
       }
@@ -96,6 +134,7 @@ export function useBridgeConfig(): UseBridgeConfigResult {
     return () => {
       cancelled = true;
       if (timerId !== null) window.clearTimeout(timerId);
+      unlisten?.();
     };
   }, [isDesktopApp, refreshStatus]);
 
@@ -116,6 +155,13 @@ export function useBridgeConfig(): UseBridgeConfigResult {
           if (seq === saveSeqRef.current) setSaveStatus("error");
         });
     }, SAVE_DEBOUNCE_MS);
+  }, []);
+
+  const syncLocalField = useCallback(<K extends keyof config.Config>(key: K, value: config.Config[K]) => {
+    if (!cfgRef.current) return;
+    const next = { ...cfgRef.current, [key]: value } as config.Config;
+    cfgRef.current = next;
+    setCfg(next);
   }, []);
 
   const update = useCallback(
@@ -143,46 +189,77 @@ export function useBridgeConfig(): UseBridgeConfigResult {
     }
   }, [isDesktopApp, serverStatus, refreshStatus]);
 
-  const chooseDownloadDir = useCallback(async () => {
-    if (!isDesktopApp || !window.go?.app?.App) return;
-    try {
-      const selected = await ShowDirectoryDialog(cfgRef.current?.download_dir || "");
-      if (selected) {
-        update("download_dir", selected);
+  const chooseDir = useCallback(
+    async (key: "download_dir" | "data_dir") => {
+      if (!isDesktopApp || !window.go?.app?.App) return;
+      try {
+        const selected = await ShowDirectoryDialog(cfgRef.current?.[key] || "");
+        if (selected) update(key, selected);
+      } catch (err) {
+        console.error("Failed to choose directory:", err);
       }
-    } catch (err) {
-      console.error("Failed to choose directory:", err);
-    }
-  }, [isDesktopApp, update]);
+    },
+    [isDesktopApp, update],
+  );
 
   const uploadCookies = useCallback(
     async (content: string) => {
       if (!isDesktopApp || !window.go?.app?.App) return;
       await UploadCookies(content);
+      syncLocalField("cookies_enabled", true);
       refreshStatus();
     },
-    [isDesktopApp, refreshStatus],
+    [isDesktopApp, refreshStatus, syncLocalField],
   );
 
   const removeCookies = useCallback(async () => {
     if (!isDesktopApp || !window.go?.app?.App) return;
     await RemoveCookies();
+    syncLocalField("cookies_enabled", false);
     refreshStatus();
-  }, [isDesktopApp, refreshStatus]);
+  }, [isDesktopApp, refreshStatus, syncLocalField]);
+
+  const setCookiesEnabled = useCallback(
+    async (enabled: boolean) => {
+      if (!isDesktopApp || !window.go?.app?.App) return;
+      await SetCookiesEnabled(enabled);
+      syncLocalField("cookies_enabled", enabled);
+      refreshStatus();
+    },
+    [isDesktopApp, refreshStatus, syncLocalField],
+  );
+
+  const setPreferPremiumAudio = useCallback(
+    async (enabled: boolean) => {
+      if (!isDesktopApp || !window.go?.app?.App) return;
+      await SetPreferPremiumAudio(enabled);
+      syncLocalField("prefer_premium_audio", enabled);
+      refreshStatus();
+    },
+    [isDesktopApp, refreshStatus, syncLocalField],
+  );
+
+  const verifyCookies = useCallback(async () => {
+    if (!isDesktopApp || !window.go?.app?.App) return null;
+    return VerifyCookies();
+  }, [isDesktopApp]);
 
   const openLogFile = useCallback(async () => {
     if (!isDesktopApp || !window.go?.app?.App) return;
-    try {
-      const url = await OpenLogFile();
-      if (url) openExternalUrl(url);
-    } catch (err) {
-      console.error("Failed to open log file:", err);
-    }
+    await OpenLogFile();
+  }, [isDesktopApp]);
+
+  const openLogFolder = useCallback(async () => {
+    if (!isDesktopApp || !window.go?.app?.App) return;
+    await OpenLogFolder();
   }, [isDesktopApp]);
 
   const forceUpdateYtdlp = useCallback(async () => {
     if (!isDesktopApp || !window.go?.app?.App) return "";
-    return ForceYtdlpUpdate();
+    await ForceYtdlpUpdate();
+    const version = await YtdlpVersion().catch(() => "");
+    if (version) setYtdlpVersion(version);
+    return version;
   }, [isDesktopApp]);
 
   return {
@@ -191,12 +268,21 @@ export function useBridgeConfig(): UseBridgeConfigResult {
     saveStatus,
     serverStatus,
     cookiesStatus,
+    bridgeVersion,
+    ytdlpVersion,
+    autostartSupported,
+    librarySize,
+    thumbCacheSize,
     update,
     toggleServer,
-    chooseDownloadDir,
+    chooseDir,
     uploadCookies,
     removeCookies,
+    setCookiesEnabled,
+    setPreferPremiumAudio,
+    verifyCookies,
     openLogFile,
+    openLogFolder,
     forceUpdateYtdlp,
   };
 }

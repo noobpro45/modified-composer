@@ -1,4 +1,4 @@
-import type { LanguagePiece } from "@braccato/insync/language";
+import type { LanguagePiece, LineLanguage, LineTranslations } from "@braccato/insync/language";
 import type { LyricLine } from "@braccato/insync/line";
 import type { WordTiming } from "@braccato/insync/word-timing";
 
@@ -11,8 +11,15 @@ interface ClipboardEntry {
   piece?: LanguagePiece;
 }
 
+interface ClipboardLineLanguages {
+  transliteration?: Pick<LineLanguage, "language" | "origin">;
+  translations?: LineTranslations;
+  wholeLine?: boolean;
+}
+
 interface ClipboardData {
   entries: ClipboardEntry[];
+  lineLanguages?: Record<number, ClipboardLineLanguages>;
   sourceInstance?: {
     groupId: string;
     instanceIdx: number;
@@ -24,4 +31,4 @@ type PasteMode = { status: "idle" } | { status: "preview"; clipboard: ClipboardD
 
 // -- Exports -------------------------------------------------------------------
 
-export type { ClipboardData, ClipboardEntry, PasteMode };
+export type { ClipboardData, ClipboardEntry, ClipboardLineLanguages, PasteMode };

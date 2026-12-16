@@ -208,6 +208,7 @@ describe("SETTINGS_SECTIONS", () => {
       ["spectrum", undefined],
       ["storage", "System"],
       ["models", undefined],
+      ["bridge", undefined],
       ["advanced", undefined],
     ]);
   });

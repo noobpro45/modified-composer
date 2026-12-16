@@ -250,15 +250,15 @@ export const BridgeLogModal: React.FC<BridgeLogModalProps> = ({ isOpen, onClose,
       </Scroll>
 
       <div className="px-5 py-2.5 border-t border-(--edge) bg-composer-bg text-xs text-composer-text-muted flex items-center justify-between shrink-0 select-none">
-        <span className="truncate mr-4">Log file: ~/.composer-bridge/bridge.log</span>
+        <span className="truncate mr-4">bridge.log</span>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Button size="sm" variant="ghost" onClick={handleOpenInEditor} title="Open bridge.log in Notepad">
+          <Button size="sm" variant="ghost" onClick={handleOpenInEditor} title="Open bridge.log in system editor">
             <IconFileText size={14} className="mr-1" />
-            Notepad
+            Open in editor
           </Button>
-          <Button size="sm" variant="ghost" onClick={handleOpenFolder} title="Open bridge folder in File Explorer">
+          <Button size="sm" variant="ghost" onClick={handleOpenFolder} title="Open bridge log folder">
             <IconFolder size={14} className="mr-1" />
-            Folder
+            Open folder
           </Button>
         </div>
       </div>

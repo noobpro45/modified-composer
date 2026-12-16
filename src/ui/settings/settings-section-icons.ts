@@ -15,6 +15,7 @@ import {
   IconPencilCog,
   IconPlayerPlayFilled,
   IconPlugConnected,
+  IconServer,
   IconSettings,
 } from "@tabler/icons-react";
 
@@ -35,6 +36,7 @@ const SETTINGS_SECTION_ICONS: Record<SettingsSectionId, ModalNavSection["icon"]>
   spectrum: IconGrain,
   storage: IconDeviceFloppy,
   models: IconCpu,
+  bridge: IconServer,
   advanced: IconPlugConnected,
 };
 
