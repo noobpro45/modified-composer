@@ -42,7 +42,7 @@
     "diff": "^9.0.0",
     "driver.js": "^1.14.0",
     "lit": "^3.3.3",
-    "motion": "^14.14.0",
+    "motion": "^15.0.2",
     "music-metadata": "^13.0.3",
     "nanoid": "^6.0.2",
     "node-diff3": "^4.0.0",
