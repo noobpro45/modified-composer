@@ -11,6 +11,7 @@ type SettingsSectionId =
   | "shortcuts"
   | "confirmations"
   | "unison"
+  | "discord"
   | "lyrics"
   | "playback"
   | "sync"
@@ -75,6 +76,7 @@ const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "shortcuts", label: "Shortcuts" },
   { id: "confirmations", label: "Confirmations" },
   { id: "unison", label: "Unison" },
+  { id: "discord", label: "Discord" },
   { id: "lyrics", label: "Lyrics", heading: "Editing" },
   { id: "playback", label: "Playback" },
   { id: "sync", label: "Sync & Timing" },

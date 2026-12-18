@@ -2,6 +2,7 @@ import type { SettingsSectionId } from "@/stores/settings-catalog";
 import type { ModalNavSection } from "@/ui/modal-nav-layout";
 import {
   IconAlertTriangle,
+  IconBrandDiscord,
   IconClock,
   IconCloudUpload,
   IconCpu,
@@ -28,6 +29,7 @@ const SETTINGS_SECTION_ICONS: Record<SettingsSectionId, ModalNavSection["icon"]>
   shortcuts: IconKeyboard,
   confirmations: IconAlertTriangle,
   unison: IconCloudUpload,
+  discord: IconBrandDiscord,
   lyrics: IconFileText,
   playback: IconPlayerPlayFilled,
   sync: IconClock,

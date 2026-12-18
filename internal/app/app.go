@@ -24,6 +24,7 @@ import (
 	"github.com/better-lyrics/composer-bridge/internal/bridge"
 	"github.com/better-lyrics/composer-bridge/internal/bridgestate"
 	"github.com/better-lyrics/composer-bridge/internal/config"
+	"github.com/better-lyrics/composer-bridge/internal/discordrpc"
 	"github.com/better-lyrics/composer-bridge/internal/library"
 	"github.com/better-lyrics/composer-bridge/internal/server"
 	"github.com/better-lyrics/composer-bridge/internal/updater"
@@ -87,6 +88,7 @@ type App struct {
 	downloadDir           string
 	latestUpdate          *updater.UpdateInfo
 	manifestURL           string
+	discordRPC            *discordrpc.Client
 }
 
 // New builds an App. Caller retains ownership of lib and act: App does not close them.
@@ -108,6 +110,7 @@ func New(lib *library.Library, act *activity.Log, cfg config.Config, cfgPath, da
 		hideWindow:  wailsRuntime.WindowHide,
 		showWindow:  wailsRuntime.WindowShow,
 		manifestURL: updater.DefaultManifestURL,
+		discordRPC:  discordrpc.NewClient(discordrpc.ResolveClientID()),
 	}
 	activeMu.Lock()
 	activeApp = a
@@ -219,6 +222,9 @@ func (a *App) Shutdown(_ context.Context) {
 	a.mu.Unlock()
 	if unsub != nil {
 		unsub()
+	}
+	if a.discordRPC != nil {
+		_ = a.discordRPC.Close()
 	}
 }
 

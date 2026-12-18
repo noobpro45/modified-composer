@@ -13,12 +13,14 @@ import { SearchField } from "@/ui/search-field";
 import { BackToHelpChip } from "@/ui/settings/back-to-help-chip";
 import { ChangedSettings } from "@/ui/settings/changed-settings";
 import { ConfirmationsSection } from "@/ui/settings/confirmations-section";
+import { DiscordSection } from "@/ui/settings/discord-section";
 import { countMatchesBySection, searchSettings } from "@/ui/settings/search-settings";
 import { SettingsSearchQueryContext } from "@/ui/settings/settings-search-query";
 import { SettingsSearchResults } from "@/ui/settings/settings-search-results";
 import { SETTINGS_SECTION_ICONS } from "@/ui/settings/settings-section-icons";
 import { SettingsSectionRows } from "@/ui/settings/settings-section-rows";
 import { ShortcutsSettingsSection } from "@/ui/shortcuts-settings-section";
+import { isDesktop } from "@/utils/platform";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 // -- Types --------------------------------------------------------------------
@@ -45,6 +47,8 @@ const SectionContent: React.FC<{ section: SettingsSectionId }> = ({ section }) =
       return <ShortcutsSettingsSection />;
     case "confirmations":
       return <ConfirmationsSection />;
+    case "discord":
+      return <DiscordSection />;
     default:
       return <SettingsSectionRows section={section} />;
   }
@@ -85,10 +89,11 @@ const SettingsModalBody: React.FC = () => {
   useScrollTopOnSearch(viewportRef, settingsQuery);
 
   const navSections = useMemo(() => {
-    if (results) return withMatchCounts(NAV_SECTIONS, countMatchesBySection(results));
+    const visible = isDesktop() ? NAV_SECTIONS : NAV_SECTIONS.filter((section) => section.id !== "discord");
+    if (results) return withMatchCounts(visible, countMatchesBySection(results));
     const changedCount = changedSettingIds(settingsState).length;
-    if (changedCount === 0) return NAV_SECTIONS;
-    return NAV_SECTIONS.map((section) =>
+    if (changedCount === 0) return visible;
+    return visible.map((section) =>
       section.id === "changed" ? { ...section, trailing: <MatchCount count={changedCount} /> } : section,
     );
   }, [results, settingsState]);

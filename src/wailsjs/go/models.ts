@@ -155,6 +155,39 @@ export namespace config {
 
 }
 
+export namespace discordrpc {
+	
+	export class Activity {
+	    type?: number;
+	    details: string;
+	    state: string;
+	    largeImage?: string;
+	    largeText?: string;
+	    smallImage?: string;
+	    smallText?: string;
+	    startTime?: number;
+	    endTime?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Activity(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.details = source["details"];
+	        this.state = source["state"];
+	        this.largeImage = source["largeImage"];
+	        this.largeText = source["largeText"];
+	        this.smallImage = source["smallImage"];
+	        this.smallText = source["smallText"];
+	        this.startTime = source["startTime"];
+	        this.endTime = source["endTime"];
+	    }
+	}
+
+}
+
 export namespace library {
 	
 	export class Track {
