@@ -18,7 +18,7 @@ import (
 
 // ffmpegLatestAPI is the GitHub Releases endpoint for BtbN's static ffmpeg builds.
 // Declared as var so tests can redirect it at an httptest.Server.URL.
-var ffmpegLatestAPI = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest"
+var ffmpegLatestAPI = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest"
 
 // ffmpegFetchTimeout bounds the per-attempt HTTP read. ffmpeg zips are ~50-120 MiB.
 const ffmpegFetchTimeout = 10 * time.Minute
@@ -51,16 +51,16 @@ func resolveFfmpegAssetName(goos, goarch string) (string, error) {
 	case "windows":
 		switch goarch {
 		case "amd64":
-			return "ffmpeg-master-latest-win64-gpl-essentials.zip", nil
+			return "ffmpeg-master-latest-win64-gpl.zip", nil
 		case "arm64":
-			return "ffmpeg-master-latest-winarm64-gpl-essentials.zip", nil
+			return "ffmpeg-master-latest-winarm64-gpl.zip", nil
 		}
 	case "linux":
 		switch goarch {
 		case "amd64":
-			return "ffmpeg-master-latest-linux64-gpl-essentials.tar.xz", nil
+			return "ffmpeg-master-latest-linux64-gpl.tar.xz", nil
 		case "arm64":
-			return "ffmpeg-master-latest-linuxarm64-gpl-essentials.tar.xz", nil
+			return "ffmpeg-master-latest-linuxarm64-gpl.tar.xz", nil
 		}
 	case "darwin":
 		// BtbN does not publish macOS builds; ffmpeg is widely available
