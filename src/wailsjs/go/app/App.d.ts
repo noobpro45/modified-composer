@@ -8,6 +8,7 @@ import {library} from '../models';
 import {config} from '../models';
 import {activity} from '../models';
 import {bridge} from '../models';
+import {discordrpc} from '../models';
 import {ytdlp} from '../models';
 
 export function AudioCacheDir():Promise<string>;
@@ -25,6 +26,8 @@ export function BridgeVersion():Promise<string>;
 export function BuildDiagnosticReport():Promise<string>;
 
 export function CheckForUpdates():Promise<updater.UpdateInfo>;
+
+export function ClearDiscordPresence():Promise<void>;
 
 export function CookiesPath():Promise<string>;
 
@@ -49,6 +52,8 @@ export function GetTrack(arg1:string):Promise<library.Track>;
 export function GetYtdlpPath():Promise<string>;
 
 export function InstallUpdate():Promise<void>;
+
+export function IsDiscordRunning():Promise<boolean>;
 
 export function LatestUpdate():Promise<updater.UpdateInfo>;
 
@@ -87,6 +92,8 @@ export function SetBridge(arg1:bridge.Bridge):Promise<void>;
 export function SetBridgeState(arg1:bridgestate.Holder):Promise<void>;
 
 export function SetCookiesEnabled(arg1:boolean):Promise<void>;
+
+export function SetDiscordPresence(arg1:discordrpc.Activity):Promise<void>;
 
 export function SetHasUnsavedChanges(arg1:boolean):Promise<void>;
 

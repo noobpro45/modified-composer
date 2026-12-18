@@ -21,6 +21,7 @@ import {
   resolveActiveCobaltInstance,
   resolveIsDefaultCobaltInstance,
 } from "@/stores/settings-cobalt";
+import { DISCORD_SETTING_DEFAULTS, type DiscordSettings } from "@/stores/settings-discord";
 import { mergeLocalBridge, RUNS_LOCALLY } from "@/stores/settings-local-bridge";
 import { migrateSettings, SETTINGS_PERSIST_VERSION } from "@/stores/settings-migration";
 import { SNAP_DEFAULTS, type SnapSettings } from "@/stores/settings-snap";
@@ -43,7 +44,7 @@ interface ExperimentFlags {
   youtubeBridge: boolean;
 }
 
-interface SettingsState extends AlignmentSettings, SnapSettings, SpectrumSettings, UnisonSettings {
+interface SettingsState extends AlignmentSettings, SnapSettings, SpectrumSettings, UnisonSettings, DiscordSettings {
   pitchLine: PitchLineMode;
   defaultPlaybackRate: number;
   rememberPlaybackRate: boolean;
@@ -147,6 +148,7 @@ const DEFAULTS: SettingsState = {
   pitchLine: DEFAULT_PITCH_LINE_MODE,
   ...SNAP_DEFAULTS,
   ...UNISON_SETTING_DEFAULTS,
+  ...DISCORD_SETTING_DEFAULTS,
 
   defaultPlaybackRate: 0.75,
   rememberPlaybackRate: true,

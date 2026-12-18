@@ -1,5 +1,6 @@
 import { AudioEngine } from "@/audio/audio-engine";
 import { useAutoSeparate } from "@/hooks/useAutoSeparate";
+import { useDiscordPresence } from "@/hooks/useDiscordPresence";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useImportFromHash } from "@/hooks/useImportFromHash";
@@ -214,6 +215,7 @@ const AppShell: React.FC = () => {
   useLaunchQueue();
   usePanicRecovery();
   useAutoSeparate();
+  useDiscordPresence(screen);
   useDocumentTitle(screen);
   useVocalOnsetSnapPoints();
   usePitchTrack();
@@ -279,21 +281,16 @@ const AppShell: React.FC = () => {
 };
 
 // -- App ------------------------------------------------------------------------
-
-const App: React.FC = () => {
-  return (
-    <QueryClientProvider client={appQueryClient}>
-      <LazyMotion features={domAnimation} strict>
-        <SettingLinkContext value={APP_SETTING_LINK_HOST}>
-          <AppShell />
-          <LyricsImportModalHost />
-          <OverlayHosts />
-        </SettingLinkContext>
-      </LazyMotion>
-    </QueryClientProvider>
-  );
-};
-
+const App: React.FC = () => (
+  <QueryClientProvider client={appQueryClient}>
+    <LazyMotion features={domAnimation} strict>
+      <SettingLinkContext value={APP_SETTING_LINK_HOST}>
+        <AppShell />
+        <LyricsImportModalHost />
+        <OverlayHosts />
+      </SettingLinkContext>
+    </LazyMotion>
+  </QueryClientProvider>
+);
 // -- Exports ------------------------------------------------------------------
-
 export { App };

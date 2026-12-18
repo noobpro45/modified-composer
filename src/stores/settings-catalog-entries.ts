@@ -1,6 +1,7 @@
 import type { SettingsState } from "@/stores/settings";
 import type { SettingEntry } from "@/stores/settings-catalog";
 import { CONFIRMATIONS_CATALOG_ENTRIES } from "@/stores/settings-catalog-entries-confirmations";
+import { DISCORD_CATALOG_ENTRIES } from "@/stores/settings-catalog-entries-discord";
 import { GENERAL_CATALOG_ENTRIES } from "@/stores/settings-catalog-entries-general";
 import { LYRICS_CATALOG_ENTRIES } from "@/stores/settings-catalog-entries-lyrics";
 import { MODELS_CATALOG_ENTRIES } from "@/stores/settings-catalog-entries-models";
@@ -30,6 +31,7 @@ const SETTINGS_CATALOG = {
   },
   ...CONFIRMATIONS_CATALOG_ENTRIES,
   ...UNISON_CATALOG_ENTRIES,
+  ...DISCORD_CATALOG_ENTRIES,
   ...LYRICS_CATALOG_ENTRIES,
   ...PLAYBACK_CATALOG_ENTRIES,
   ...SYNC_CATALOG_ENTRIES,

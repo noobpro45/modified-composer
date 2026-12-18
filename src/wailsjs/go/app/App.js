@@ -34,6 +34,10 @@ export function CheckForUpdates() {
   return window['go']['app']['App']['CheckForUpdates']();
 }
 
+export function ClearDiscordPresence() {
+  return window['go']['app']['App']['ClearDiscordPresence']();
+}
+
 export function CookiesPath() {
   return window['go']['app']['App']['CookiesPath']();
 }
@@ -80,6 +84,10 @@ export function GetYtdlpPath() {
 
 export function InstallUpdate() {
   return window['go']['app']['App']['InstallUpdate']();
+}
+
+export function IsDiscordRunning() {
+  return window['go']['app']['App']['IsDiscordRunning']();
 }
 
 export function LatestUpdate() {
@@ -156,6 +164,10 @@ export function SetBridgeState(arg1) {
 
 export function SetCookiesEnabled(arg1) {
   return window['go']['app']['App']['SetCookiesEnabled'](arg1);
+}
+
+export function SetDiscordPresence(arg1) {
+  return window['go']['app']['App']['SetDiscordPresence'](arg1);
 }
 
 export function SetHasUnsavedChanges(arg1) {

@@ -200,6 +200,7 @@ describe("SETTINGS_SECTIONS", () => {
       ["shortcuts", undefined],
       ["confirmations", undefined],
       ["unison", undefined],
+      ["discord", undefined],
       ["lyrics", "Editing"],
       ["playback", undefined],
       ["sync", undefined],

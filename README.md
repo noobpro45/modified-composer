@@ -40,6 +40,7 @@ The heavy tools are there when a song asks for them. Composer can separate the v
 - **Local Proxy Bridge & MCP Relay**: Built-in Go bridge proxies external API requests and model downloads (bypassing Cloudflare/CORS origin blocks) and relays Streamable HTTP MCP requests (`/mcp`) so AI agents with audio and vision can inspect timeline snapshots, listen to clips, and edit or sync lyrics and transliterations. Full Bridge controls (service, `yt-dlp`/audio, cookies, storage, networking, and diagnostics) live in their own **Bridge** section under **Settings**.
 - **Bilingual Timeline Display**: View original lyrics and romanization simultaneously directly on the word blocks.
 - **Multi-Provider AI Translation & Romanization**: Choose between Google Translate or your own AI provider API key (Gemini, OpenAI, OpenRouter, Anthropic, or custom OpenAI-compatible endpoints) for generating translations and romanizations.
+- **Native Discord Rich Presence**: Opt-in local Discord IPC integration with its own **Settings -> Discord** section and live preview card (plus a one-time prompt when Discord is running). Shows `Listening to Composer` with 1:1 album cover art, song title, artist, active tab, sync progress, playback progress bar, and privacy mode.
 
 ## How it works
 
