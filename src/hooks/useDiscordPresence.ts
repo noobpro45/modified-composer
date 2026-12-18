@@ -160,8 +160,18 @@ function useDiscordPresence(screen: PresenceScreen): void {
       }
     });
 
+    const handleResume = () => {
+      if (document.visibilityState === "visible") {
+        pushPresence(screen);
+      }
+    };
+    document.addEventListener("visibilitychange", handleResume);
+    window.addEventListener("focus", handleResume);
+
     return () => {
       if (timerId !== null) window.clearTimeout(timerId);
+      document.removeEventListener("visibilitychange", handleResume);
+      window.removeEventListener("focus", handleResume);
       unsubProject();
       unsubAudio();
       unsubSettings();

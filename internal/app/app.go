@@ -353,6 +353,7 @@ func (a *App) OnBeforeClose(_ context.Context) bool {
 	}
 
 	if a.ctx != nil && a.hideWindow != nil {
+		_ = a.ClearDiscordPresence()
 		a.hideWindow(a.ctx)
 		tray.DockHide()
 	}
