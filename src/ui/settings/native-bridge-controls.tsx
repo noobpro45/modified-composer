@@ -1,12 +1,15 @@
 import { useBridgeConfig } from "@/hooks/use-bridge-config";
 import { useSettingsStore } from "@/stores/settings";
 import { BridgeLogModal } from "@/ui/settings/bridge-log-modal";
+import { BridgeActivitySection } from "@/ui/settings/bridge/bridge-activity-section";
 import { BridgeCookiesSection } from "@/ui/settings/bridge/bridge-cookies-section";
 import { BridgeDiagnosticsSection } from "@/ui/settings/bridge/bridge-diagnostics-section";
+import { BridgeLibraryModal } from "@/ui/settings/bridge/bridge-library-modal";
 import { BridgeNetworkingSection } from "@/ui/settings/bridge/bridge-networking-section";
 import { BridgeServiceSection } from "@/ui/settings/bridge/bridge-service-section";
 import { BridgeStorageSection } from "@/ui/settings/bridge/bridge-storage-section";
 import { BridgeYtdlpSection } from "@/ui/settings/bridge/bridge-ytdlp-section";
+import { LibrarySize, ThumbCacheSize } from "@/wailsjs/go/app/App";
 import { IconLoader2 } from "@tabler/icons-react";
 import type React from "react";
 import { useEffect, useState } from "react";
@@ -20,7 +23,6 @@ export const NativeBridgeControls: React.FC = () => {
     cookiesStatus,
     bridgeVersion,
     ytdlpVersion,
-    autostartSupported,
     librarySize,
     thumbCacheSize,
     update,
@@ -37,6 +39,17 @@ export const NativeBridgeControls: React.FC = () => {
   } = useBridgeConfig();
 
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
+  const [isLibraryModalOpen, setIsLibraryModalOpen] = useState(false);
+  const [updatedSizes, setUpdatedSizes] = useState<{ library: number; thumbs: number } | null>(null);
+
+  const refreshCacheSizes = async () => {
+    try {
+      const [library, thumbs] = await Promise.all([LibrarySize(), ThumbCacheSize()]);
+      setUpdatedSizes({ library, thumbs });
+    } catch (error) {
+      console.warn("[BridgeStorage] failed to refresh cache sizes", error);
+    }
+  };
 
   const isServerRunning = serverStatus === "running";
 
@@ -63,10 +76,11 @@ export const NativeBridgeControls: React.FC = () => {
       <BridgeServiceSection
         config={config}
         serverStatus={serverStatus}
-        autostartSupported={autostartSupported}
         onToggleServer={() => void toggleServer()}
         update={update}
       />
+
+      <BridgeActivitySection onOpenAll={() => setIsLogModalOpen(true)} />
 
       <BridgeYtdlpSection
         config={config}
@@ -88,9 +102,10 @@ export const NativeBridgeControls: React.FC = () => {
 
       <BridgeStorageSection
         config={config}
-        librarySize={librarySize}
-        thumbCacheSize={thumbCacheSize}
+        librarySize={updatedSizes ? updatedSizes.library : librarySize}
+        thumbCacheSize={updatedSizes ? updatedSizes.thumbs : thumbCacheSize}
         onChooseDir={chooseDir}
+        onOpenLibrary={() => setIsLibraryModalOpen(true)}
         update={update}
       />
 
@@ -100,7 +115,6 @@ export const NativeBridgeControls: React.FC = () => {
         config={config}
         onOpenLogFile={openLogFile}
         onOpenLogFolder={openLogFolder}
-        onOpenLogsModal={() => setIsLogModalOpen(true)}
         update={update}
       />
 
@@ -108,11 +122,12 @@ export const NativeBridgeControls: React.FC = () => {
         <div className="pt-2 text-right text-xs text-composer-text-muted">Saving changes…</div>
       )}
 
-      <BridgeLogModal
-        isOpen={isLogModalOpen}
-        onClose={() => setIsLogModalOpen(false)}
-        logLevel={config.log_level}
-        onLogLevelChange={(val) => update("log_level", val)}
+      <BridgeLogModal isOpen={isLogModalOpen} onClose={() => setIsLogModalOpen(false)} />
+      <BridgeLibraryModal
+        isOpen={isLibraryModalOpen}
+        onClose={() => setIsLibraryModalOpen(false)}
+        listenPort={config.listen_port}
+        onChanged={() => void refreshCacheSizes()}
       />
     </div>
   );

@@ -28,6 +28,7 @@ function pickAnchor(
 function useTimelineZoom(scrollContainerRef: RefObject<HTMLDivElement | null>) {
   const applyZoom = useCallback(
     (newZoom: number) => {
+      if (useTimelineStore.getState().zoomLocked) return;
       const oldZoom = useTimelineStore.getState().zoom;
       if (newZoom === oldZoom) return;
 

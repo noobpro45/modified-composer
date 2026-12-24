@@ -38,6 +38,10 @@ export function ClearDiscordPresence() {
   return window['go']['app']['App']['ClearDiscordPresence']();
 }
 
+export function ClearThumbCache() {
+  return window['go']['app']['App']['ClearThumbCache']();
+}
+
 export function CookiesPath() {
   return window['go']['app']['App']['CookiesPath']();
 }
@@ -48,6 +52,10 @@ export function CookiesState() {
 
 export function Ctx() {
   return window['go']['app']['App']['Ctx']();
+}
+
+export function DeleteTrack(arg1) {
+  return window['go']['app']['App']['DeleteTrack'](arg1);
 }
 
 export function DownloadAudio(arg1) {

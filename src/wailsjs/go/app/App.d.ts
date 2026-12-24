@@ -29,11 +29,15 @@ export function CheckForUpdates():Promise<updater.UpdateInfo>;
 
 export function ClearDiscordPresence():Promise<void>;
 
+export function ClearThumbCache():Promise<void>;
+
 export function CookiesPath():Promise<string>;
 
 export function CookiesState():Promise<app.CookiesStatus>;
 
 export function Ctx():Promise<context.Context>;
+
+export function DeleteTrack(arg1:string):Promise<void>;
 
 export function DownloadAudio(arg1:string):Promise<library.Track>;
 

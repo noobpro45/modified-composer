@@ -9,7 +9,6 @@ import type React from "react";
 interface BridgeServiceSectionProps {
   config: config.Config;
   serverStatus: string;
-  autostartSupported: boolean;
   onToggleServer: () => void;
   update: <K extends keyof config.Config>(key: K, value: config.Config[K]) => void;
 }
@@ -17,7 +16,6 @@ interface BridgeServiceSectionProps {
 export const BridgeServiceSection: React.FC<BridgeServiceSectionProps> = ({
   config,
   serverStatus,
-  autostartSupported,
   onToggleServer,
   update,
 }) => {
@@ -79,33 +77,6 @@ export const BridgeServiceSection: React.FC<BridgeServiceSectionProps> = ({
           checked={config.use_random_if_busy}
           onCheckedChange={(checked) => update("use_random_if_busy", checked)}
           label="Random port fallback"
-        />
-      </SettingRow>
-
-      <SettingRow
-        title="Open at login"
-        description={
-          autostartSupported
-            ? "Start the bridge automatically when you sign in."
-            : "Auto-start is only supported on macOS for now."
-        }
-      >
-        <Switch
-          checked={config.open_at_login}
-          disabled={!autostartSupported}
-          onCheckedChange={(checked) => update("open_at_login", checked)}
-          label="Open at login"
-        />
-      </SettingRow>
-
-      <SettingRow
-        title="Show tray icon when idle"
-        description="Keep the system tray / menu bar icon visible even when no work is in flight."
-      >
-        <Switch
-          checked={config.show_menu_bar_icon}
-          onCheckedChange={(checked) => update("show_menu_bar_icon", checked)}
-          label="Show tray icon when idle"
         />
       </SettingRow>
 

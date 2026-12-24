@@ -5,7 +5,7 @@ import { Select } from "@/ui/select";
 import { LOG_LEVELS } from "@/ui/settings/bridge-log-helpers";
 import { SettingRow } from "@/ui/settings/native-bridge-row";
 import { SettingsGroup } from "@/ui/settings/setting-controls";
-import { IconCheck, IconCopy, IconFileText, IconFolder, IconTerminal2 } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconFileText, IconFolder } from "@tabler/icons-react";
 import type React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,7 +14,6 @@ interface BridgeDiagnosticsSectionProps {
   config: config.Config;
   onOpenLogFile: () => Promise<void>;
   onOpenLogFolder: () => Promise<void>;
-  onOpenLogsModal: () => void;
   update: <K extends keyof config.Config>(key: K, value: config.Config[K]) => void;
 }
 
@@ -22,7 +21,6 @@ export const BridgeDiagnosticsSection: React.FC<BridgeDiagnosticsSectionProps> =
   config,
   onOpenLogFile,
   onOpenLogFolder,
-  onOpenLogsModal,
   update,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -68,16 +66,6 @@ export const BridgeDiagnosticsSection: React.FC<BridgeDiagnosticsSectionProps> =
         <Button size="sm" variant="secondary" hasIcon onClick={() => void handleCopyReport()}>
           {copied ? <IconCheck size={14} className="text-composer-positive" /> : <IconCopy size={14} />}
           {copied ? "Copied" : "Copy report"}
-        </Button>
-      </SettingRow>
-
-      <SettingRow
-        title="Live log viewer"
-        description="Search, filter by severity, and inspect structured bridge logs inside Composer."
-      >
-        <Button size="sm" variant="secondary" hasIcon onClick={onOpenLogsModal}>
-          <IconTerminal2 size={14} />
-          View logs
         </Button>
       </SettingRow>
     </SettingsGroup>

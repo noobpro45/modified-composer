@@ -5,6 +5,7 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import ortPkg from "./node_modules/onnxruntime-web/package.json";
 import pkg from "./package.json";
+import wailsConfig from "./wails.json";
 
 // Node 17+ returns `localhost` as ::1 (IPv6) first. When the browser server and
 // the headless-chrome tab land on mismatched loopback stacks the session never
@@ -16,6 +17,7 @@ export default defineConfig({
   plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __FORK_VERSION__: JSON.stringify(wailsConfig.info.productVersion),
     __ORT_VERSION__: JSON.stringify(ortPkg.version),
     __APP_COMMIT__: JSON.stringify("test"),
   },
