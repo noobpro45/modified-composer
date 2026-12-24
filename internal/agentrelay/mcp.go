@@ -270,5 +270,5 @@ func (m *MCP) callTool(ctx context.Context, params json.RawMessage) (any, *rpcEr
 		}
 		return nil, &rpcError{Code: -32603, Message: err.Error()}
 	}
-	return result, nil
+	return saveAudioBlocks(p.Name, result), nil
 }

@@ -176,12 +176,12 @@ const WordBlock: React.FC<WordBlockProps> = ({
 
       {fit !== "tick" &&
         (canShowBoth && transliteration ? (
-          <div className="flex flex-col items-center justify-center leading-none px-1 pointer-events-none overflow-hidden max-w-full">
+          <span className="flex flex-col items-center justify-center leading-none px-1 pointer-events-none overflow-hidden max-w-full">
             <span className="word-both-main font-medium truncate max-w-full leading-tight">{text}</span>
             <span className="word-both-sub text-composer-accent font-mono truncate max-w-full leading-tight opacity-90">
               {transliteration}
             </span>
-          </div>
+          </span>
         ) : (
           <span className="min-w-0 overflow-hidden whitespace-nowrap pointer-events-none">{text}</span>
         ))}

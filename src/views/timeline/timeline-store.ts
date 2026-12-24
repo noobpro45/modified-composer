@@ -48,6 +48,7 @@ interface LoopRegionDrag {
 
 interface TimelineState {
   zoom: number;
+  zoomLocked: boolean;
   textVariant: LanguageTextVariant;
   selectedWords: SyllableAddress[];
   selectionPlayback: SelectionPlaybackMode | null;
@@ -94,6 +95,7 @@ interface TimelineActions {
   setZoom: (zoom: number) => void;
   zoomIn: () => void;
   zoomOut: () => void;
+  toggleZoomLock: () => void;
   toggleTextVariant: () => void;
   setTextVariant: (textVariant: LanguageTextVariant) => void;
   setSelectedWords: (selections: SyllableAddress[], asQueue?: boolean) => void;
@@ -174,6 +176,7 @@ const useTimelineStore = create<TimelineState & TimelineActions>((set, get) => {
   return {
     ...INITIAL_PROJECT_SCOPE,
     zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, settings.defaultZoom)),
+    zoomLocked: false,
     waveformReady: false,
     clipboard: null,
     rowHeights: {},
@@ -200,9 +203,10 @@ const useTimelineStore = create<TimelineState & TimelineActions>((set, get) => {
     pitchTrackGeneration: 0,
     loupeTarget: null,
 
-    setZoom: (zoom) => set({ zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)) }),
-    zoomIn: () => set((s) => ({ zoom: Math.min(MAX_ZOOM, s.zoom + ZOOM_STEP) })),
-    zoomOut: () => set((s) => ({ zoom: Math.max(MIN_ZOOM, s.zoom - ZOOM_STEP) })),
+    setZoom: (zoom) => set((s) => (s.zoomLocked ? s : { zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)) })),
+    zoomIn: () => set((s) => (s.zoomLocked ? s : { zoom: Math.min(MAX_ZOOM, s.zoom + ZOOM_STEP) })),
+    zoomOut: () => set((s) => (s.zoomLocked ? s : { zoom: Math.max(MIN_ZOOM, s.zoom - ZOOM_STEP) })),
+    toggleZoomLock: () => set((s) => ({ zoomLocked: !s.zoomLocked })),
     // Every toggle path lands here, including shortcuts whose button is not mounted.
     toggleTextVariant: () =>
       set((s) => {

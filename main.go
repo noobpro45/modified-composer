@@ -76,6 +76,9 @@ func main() {
 	}
 
 	logPath := filepath.Join(dataDir, "bridge.log")
+	if info, statErr := os.Stat(logPath); statErr == nil && info.Size() > 5<<20 {
+		_ = os.Rename(logPath, logPath+".old")
+	}
 	if logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
 		defer logFile.Close()
 		slog.SetDefault(slog.New(slog.NewJSONHandler(logFile, &slog.HandlerOptions{Level: parseLogLevel(cfg.LogLevel)})))
@@ -371,7 +374,6 @@ func main() {
 			a.Startup(ctx)
 			trayCtrl.BindContext(ctx)
 			trayCtrl.OnQuit(a.MarkQuitting)
-			trayCtrl.Start()
 		},
 		OnBeforeClose: a.OnBeforeClose,
 		OnShutdown: func(ctx context.Context) {

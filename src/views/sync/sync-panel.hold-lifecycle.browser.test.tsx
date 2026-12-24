@@ -1,3 +1,4 @@
+import { mainBounds } from "@braccato/insync/line-bounds";
 import { mainTrack, roleWords, timedSyllables } from "@braccato/insync/line-track";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useProjectStore } from "@/stores/project";
@@ -265,5 +266,51 @@ describe("SyncPanel · keyboard hold release", () => {
         [6, 7],
         [8, 9],
       ]);
+  });
+
+  it("regression: in Line mode keeps the lane on the held line until release", async () => {
+    loadPlayingProject();
+    useProjectStore.setState({
+      granularity: "line",
+      lines: [createLine({ id: "l0", text: "first line" }), createLine({ id: "l1", text: "second line" })],
+    });
+    const screen = await render(<SyncPanel />);
+
+    const currentText = () => screen.container.querySelector("[aria-current='true']")?.textContent ?? "";
+
+    await expect.poll(currentText).toContain("first line");
+
+    pressHoldKey("keydown");
+    await expect.poll(() => mainBounds(useProjectStore.getState().lines[0])?.begin).toBe(5);
+    expect(currentText()).toContain("first line");
+
+    setCurrentTime(7);
+    pressHoldKey("keyup");
+    await expect.poll(() => mainBounds(useProjectStore.getState().lines[0])?.end).toBe(7);
+    await expect.poll(currentText).toContain("second line");
+  });
+
+  it("regression: in Line mode keeps the lane on an already-synced line while holding", async () => {
+    loadPlayingProject();
+    useProjectStore.setState({
+      granularity: "line",
+      lines: [
+        createLine({ id: "l0", text: "first line", words: [{ text: "first line", sep: "", begin: 1, end: 4 }] }),
+        createLine({ id: "l1", text: "second line" }),
+      ],
+    });
+    const screen = await render(<SyncPanel />);
+
+    const currentText = () => screen.container.querySelector("[aria-current='true']")?.textContent ?? "";
+
+    await expect.poll(currentText).toContain("first line");
+
+    pressHoldKey("keydown");
+    await expect.poll(() => mainBounds(useProjectStore.getState().lines[0])?.begin).toBe(5);
+    expect(currentText()).toContain("first line");
+
+    setCurrentTime(7);
+    pressHoldKey("keyup");
+    await expect.poll(currentText).toContain("second line");
   });
 });

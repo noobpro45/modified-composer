@@ -1,11 +1,12 @@
 import { IconButton } from "@/ui/icon-button";
 import { INPUT_STYLES } from "@/ui/input-styles";
 import { KEEPS_POPOVERS_OPEN_PROPS } from "@/ui/keeps-popovers-open";
+import { ToggleButton } from "@/ui/toggle-button";
 import { nextFrame } from "@/lib/frame-loop";
 import { cn } from "@/utils/cn";
 import { MAX_ZOOM, MIN_ZOOM, useTimelineStore } from "@/views/timeline/timeline-store";
 import { useTimelineZoom } from "@/views/timeline/use-timeline-zoom";
-import { IconMinus, IconPlus } from "@tabler/icons-react";
+import { IconLock, IconLockOpen, IconMinus, IconPlus } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 
 // The old zoom cap stays 100%, so the label keeps its meaning past it.
@@ -15,6 +16,8 @@ const TimelineZoomControls: React.FC<{ scrollContainerRef?: React.RefObject<HTML
   scrollContainerRef,
 }) => {
   const zoom = useTimelineStore((s) => s.zoom);
+  const zoomLocked = useTimelineStore((s) => s.zoomLocked);
+  const toggleZoomLock = useTimelineStore((s) => s.toggleZoomLock);
   const storeZoomIn = useTimelineStore((s) => s.zoomIn);
   const storeZoomOut = useTimelineStore((s) => s.zoomOut);
   const fallbackRef = useRef<HTMLDivElement | null>(null);
@@ -68,11 +71,11 @@ const TimelineZoomControls: React.FC<{ scrollContainerRef?: React.RefObject<HTML
         icon={<IconMinus size={18} />}
         variant="ghost"
         onClick={zoomOut}
-        disabled={zoom <= MIN_ZOOM}
+        disabled={zoomLocked || zoom <= MIN_ZOOM}
         className="size-7 hover:bg-(--layer-2) hover:text-composer-text"
       />
 
-      {isEditing ? (
+      {isEditing && !zoomLocked ? (
         <input
           ref={inputRef}
           type="text"
@@ -88,9 +91,12 @@ const TimelineZoomControls: React.FC<{ scrollContainerRef?: React.RefObject<HTML
       ) : (
         <button
           type="button"
-          onClick={() => setIsEditing(true)}
-          title="Click to edit zoom percentage"
-          className="min-w-11 h-6 px-1 rounded flex items-center justify-center font-mono text-xs text-composer-accent-text select-none tabular-nums hover:bg-(--layer-2) hover:text-composer-text cursor-pointer transition-colors"
+          onClick={() => {
+            if (!zoomLocked) setIsEditing(true);
+          }}
+          disabled={zoomLocked}
+          title={zoomLocked ? "Zoom is locked" : "Click to edit zoom percentage"}
+          className="min-w-11 h-6 px-1 rounded flex items-center justify-center font-mono text-xs text-composer-accent-text select-none tabular-nums hover:bg-(--layer-2) hover:text-composer-text disabled:hover:bg-transparent disabled:hover:text-composer-accent-text disabled:opacity-60 cursor-pointer disabled:cursor-default transition-colors"
         >
           {zoomPercent}%
         </button>
@@ -101,9 +107,19 @@ const TimelineZoomControls: React.FC<{ scrollContainerRef?: React.RefObject<HTML
         icon={<IconPlus size={18} />}
         variant="ghost"
         onClick={zoomIn}
-        disabled={zoom >= MAX_ZOOM}
+        disabled={zoomLocked || zoom >= MAX_ZOOM}
         className="size-7 hover:bg-(--layer-2) hover:text-composer-text"
       />
+
+      <ToggleButton
+        pressed={zoomLocked}
+        onClick={toggleZoomLock}
+        aria-label="Lock zoom"
+        title={zoomLocked ? "Unlock zoom" : "Lock zoom"}
+        className="size-7 p-0 justify-center"
+      >
+        {zoomLocked ? <IconLock size={15} /> : <IconLockOpen size={15} />}
+      </ToggleButton>
     </div>
   );
 };

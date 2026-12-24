@@ -338,26 +338,10 @@ func (a *App) InstallUpdate() error {
 // we want the app to actually terminate). The tray's Quit handler flips the
 // quitting flag before calling runtime.Quit; this read tells the two apart.
 func (a *App) OnBeforeClose(_ context.Context) bool {
-	if a.quitting.Load() == 1 {
-		return false
-	}
-	a.mu.RLock()
-	state := a.state
-	a.mu.RUnlock()
-
-	if state != nil && state.Snapshot().UnsavedChanges {
-		if a.ctx != nil {
-			wailsRuntime.EventsEmit(a.ctx, "bridge:request-close")
-		}
-		return true // prevent close, wait for React modal decision
-	}
-
-	if a.ctx != nil && a.hideWindow != nil {
+	if a.quitting.Load() == 0 {
 		_ = a.ClearDiscordPresence()
-		a.hideWindow(a.ctx)
-		tray.DockHide()
 	}
-	return true
+	return false
 }
 
 // Active returns the most recently constructed App, or nil if none has been

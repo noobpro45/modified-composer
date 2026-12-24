@@ -50,6 +50,7 @@ function useTimelineWheel(scrollContainerRef: RefObject<HTMLDivElement | null>, 
       e.preventDefault();
 
       if (action.kind === "zoom") {
+        if (useTimelineStore.getState().zoomLocked) return;
         const anchorViewportX = e.clientX - rect.left - GUTTER_WIDTH;
         const cursorTime = (anchorViewportX + readViewScroll(container).left) / zoom;
         const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;

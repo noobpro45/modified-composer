@@ -13,6 +13,7 @@ interface BridgeStorageSectionProps {
   librarySize: number | null;
   thumbCacheSize: number | null;
   onChooseDir: (key: "download_dir" | "data_dir") => Promise<void>;
+  onOpenLibrary: () => void;
   update: <K extends keyof config.Config>(key: K, value: config.Config[K]) => void;
 }
 
@@ -28,6 +29,7 @@ export const BridgeStorageSection: React.FC<BridgeStorageSectionProps> = ({
   librarySize,
   thumbCacheSize,
   onChooseDir,
+  onOpenLibrary,
   update,
 }) => (
   <SettingsGroup title="Storage & Cache">
@@ -78,10 +80,15 @@ export const BridgeStorageSection: React.FC<BridgeStorageSectionProps> = ({
     </SettingRow>
 
     <SettingRow title="Cache usage" description="Disk space used by downloaded audio and cached album art.">
-      <span className="text-xs font-mono text-composer-text-muted select-text">
-        Audio {librarySize === null ? "…" : formatBytes(librarySize)} · Thumbnails{" "}
-        {thumbCacheSize === null ? "…" : formatBytes(thumbCacheSize)}
-      </span>
+      <div className="flex items-center gap-3">
+        <span className="text-xs font-mono text-composer-text-muted select-text whitespace-nowrap">
+          Audio {librarySize === null ? "…" : formatBytes(librarySize)} · Thumbnails{" "}
+          {thumbCacheSize === null ? "…" : formatBytes(thumbCacheSize)}
+        </span>
+        <Button size="sm" variant="secondary" onClick={onOpenLibrary}>
+          Manage library
+        </Button>
+      </div>
     </SettingRow>
   </SettingsGroup>
 );

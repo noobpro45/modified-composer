@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 import "vite-react-ssg";
 import ortPkg from "./node_modules/onnxruntime-web/package.json";
 import pkg from "./package.json";
+import wailsConfig from "./wails.json";
 import { writeSeoAssets } from "./scripts/build-seo-assets";
 
 const SITE_ORIGIN = "https://composer.betterlyrics.org";
@@ -28,6 +29,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __FORK_VERSION__: JSON.stringify(wailsConfig.info.productVersion),
     __ORT_VERSION__: JSON.stringify(ortPkg.version),
     __APP_COMMIT__: JSON.stringify(buildCommit()),
   },

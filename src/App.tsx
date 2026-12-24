@@ -31,7 +31,6 @@ import { wireFrameLoop } from "@/lib/frame-loop-wiring";
 import { isExternalHttpUrl, openExternalUrl } from "@/lib/open-external-url";
 import { commitAllPendingDeletions } from "@/lib/pending-deletions";
 import { useAudioStore } from "@/stores/audio";
-import { useConfirmStore } from "@/stores/confirm-store";
 import { useProjectStore } from "@/stores/project";
 import { useUIStore } from "@/stores/ui";
 import { GuideCard } from "@/tour/guide-card";
@@ -115,35 +114,6 @@ const AppShell: React.FC = () => {
     },
     [],
   );
-
-  const isDirty = useProjectStore((s) => s.isDirty);
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.go?.app?.App?.SetHasUnsavedChanges) {
-      window.go.app.App.SetHasUnsavedChanges(isDirty);
-    }
-  }, [isDirty]);
-
-  useEffect(() => {
-    if (!isDesktop()) return;
-    const eventsOn = window.runtime?.EventsOn;
-    if (!eventsOn) return;
-    const cancel = eventsOn("bridge:request-close", () => {
-      useConfirmStore
-        .getState()
-        .open({
-          title: "Unsaved changes",
-          description: "You have unsaved changes. Discard and quit?",
-          confirmLabel: "Discard and quit",
-          variant: "destructive",
-        })
-        .then((confirmed) => {
-          if (!confirmed) return;
-          window.go?.app?.App?.MarkQuitting();
-          window.runtime?.Quit();
-        });
-    });
-    return () => cancel();
-  }, []);
 
   useEffect(() => {
     if (!isDesktop()) return;

@@ -50,10 +50,19 @@ const AboutSection: React.FC = () => (
       <div className="relative flex items-center gap-5 px-6 pt-7 pb-[26px]">
         <img src="/logo.svg" alt="Composer" className="size-15 shrink-0 drop-shadow-[0_8px_18px_rgb(0_0_0/0.35)]" />
         <div className="flex flex-col min-w-0">
-          <h2 className="flex items-center gap-2.5 text-[26px] font-bold tracking-[-0.015em]">
+          <h2 className="flex flex-wrap items-center gap-2.5 text-[26px] font-bold tracking-[-0.015em]">
             Composer
-            <span className="px-[7px] py-[3px] rounded-[7px] text-xs font-medium font-mono tracking-normal text-composer-accent-text bg-composer-accent/14 shadow-[inset_0_0_0_1px_var(--lit-ring)] select-text">
-              v{__APP_VERSION__}
+            <span
+              title="Fork version"
+              className="px-[7px] py-[3px] rounded-[7px] text-xs font-medium font-mono tracking-normal text-composer-accent-text bg-composer-accent/14 shadow-[inset_0_0_0_1px_var(--lit-ring)] select-text"
+            >
+              v{__FORK_VERSION__}
+            </span>
+            <span
+              title="Upstream Composer version"
+              className="px-[7px] py-[3px] rounded-[7px] text-xs font-medium font-mono tracking-normal text-(--muted) bg-white/6 shadow-[inset_0_0_0_1px_var(--divider)] select-text"
+            >
+              upstream v{__APP_VERSION__}
             </span>
           </h2>
           <p className="mt-1 text-sm text-(--label)">The lyrics editor for Better Lyrics.</p>

@@ -204,6 +204,11 @@ const SyncPanel: React.FC = () => {
   );
 
   const { lineIndex, wordIndex } = cursor;
+  const heldLineIndex = useMemo(() => {
+    if (!isHolding || granularity !== "line") return lineIndex;
+    const slot = previousSlot(lines, cursor, granularity, getSplitCharacter());
+    return slot ? slot.lineIndex : lineIndex;
+  }, [isHolding, granularity, lines, cursor, lineIndex]);
   const noteSyncUndo = useEffectEvent(() => noteGuideSignal("sync.undoTap", lines[lineIndex]?.id));
 
   const lastSyncedTime = useMemo(() => {
@@ -442,7 +447,7 @@ const SyncPanel: React.FC = () => {
       ) : (
         <SyncLane
           rows={laneRows}
-          lineIndex={lineIndex}
+          lineIndex={heldLineIndex}
           wordIndex={wordIndex}
           granularity={granularity}
           isHolding={isHolding}

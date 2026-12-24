@@ -2,6 +2,10 @@
 
 Operating notes for AI agents working in this repo.
 
+## Interaction style
+
+- When the user asks a question or asks for an opinion, answer with an honest, experienced, objective opinion first. Do not edit files, run builds, or start executing changes until the user explicitly tells you to proceed.
+
 ## Toolchain
 
 - Node 24 and pnpm 10, matching CI. Use `pnpm` only, never `npm` or `yarn`.
