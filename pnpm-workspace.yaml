@@ -4,6 +4,7 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - "@braccato/*"
   - "@uimaxbai/am-lyrics"
+  - "bibby"
   - "file-type"
   - "music-metadata"
   - "strtok3"

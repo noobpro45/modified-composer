@@ -53,6 +53,7 @@ interface SettingsState extends AlignmentSettings, SnapSettings, SpectrumSetting
   rememberVolume: boolean;
   lastVolume: number;
   audioScrubPreview: boolean;
+  audioScrubSustain: boolean;
   showLevelMeters: boolean;
 
   defaultZoom: number;
@@ -157,6 +158,7 @@ const DEFAULTS: SettingsState = {
   rememberVolume: true,
   lastVolume: 1,
   audioScrubPreview: true,
+  audioScrubSustain: true,
   showLevelMeters: true,
 
   defaultZoom: 100,
